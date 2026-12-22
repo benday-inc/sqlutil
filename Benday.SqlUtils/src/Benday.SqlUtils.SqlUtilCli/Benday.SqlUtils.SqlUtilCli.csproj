@@ -10,8 +10,9 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>sqlutil</ToolCommandName>
     <PackageId>Benday.SqlUtil</PackageId>
+    <Title>sqlutil: SQL Server utilities for the command line</Title>
     <Authors>Benjamin Day</Authors>
-    <Description>sqlutil: A collection of SQL Server database utilities for the command line. Supports schema introspection, table/column/proc search, data export to INSERT/MERGE scripts, database comparison, connection management, and ad-hoc query execution.</Description>
+    <Description>sqlutil: A collection of SQL Server database utilities for the command line. Supports schema introspection, database file sizes, table/column/proc search, data export to INSERT/MERGE scripts, transaction log truncate/shrink script generation, database comparison, connection management, and ad-hoc query execution. Works with SQL Server and Azure SQL.</Description>
     <Copyright>Copyright 2026 Benjamin Day Consulting, Inc.</Copyright>
     <Company>Benjamin Day Consulting, Inc.</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -22,9 +23,12 @@
     <PackageProjectUrl>https://github.com/benday-inc/sqlutil</PackageProjectUrl>
     <RepositoryUrl>https://github.com/benday-inc/sqlutil</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>sql;sqlserver;mssql;cli;dotnet-tool;dba;database;schema;introspection;export;compare</PackageTags>
+    <PackageTags>sql;sqlserver;mssql;azure-sql;cli;dotnet-tool;dba;database;schema;introspection;export;compare;transaction-log;shrink</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>bdc_mark_128_128.png</PackageIcon>
     <NeutralLanguage>en-US</NeutralLanguage>
+    <PackageReleaseNotes>v1.1.0 - Added listdatabasefiles (data and log file sizes for one or all databases) and generatetruncatescript (generates a script that truncates and shrinks overgrown transaction logs). Arguments are now written --name value; /name:value still works but is deprecated. Updated to Benday.CommandsFramework 6 and Microsoft.Data.SqlClient 8.
+Full history: https://github.com/benday-inc/sqlutil/releases</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -33,6 +37,7 @@
 
   <ItemGroup>
     <None Include="..\..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\..\bdc_mark_128_128.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>

@@ -65,7 +65,7 @@ Commands use the `Benday.CommandsFramework` library (v6):
 
 ## Connection String Storage
 
-Named connections are stored in `appsettings.json` under key `connection:{name}`. The default connection uses key `connection:default`. At runtime, commands accept either `--connectionname <name>` (looks up a saved connection) or `--connectionstring <connection string>`.
+Named connections are stored by the framework's configuration manager in `~/sqlutil/config.json` under key `connection:{name}`, as plain text. The default connection uses key `connection:default`. At runtime, commands accept either `--connectionname <name>` (looks up a saved connection) or `--connectionstring <connection string>`.
 
 ## Adding a New Command
 
@@ -76,7 +76,11 @@ Named connections are stored in `appsettings.json` under key `connection:{name}`
 
 ## CI/CD
 
-`.github/workflows/dotnet.yml` builds, tests, packs, and publishes to NuGet.org on pushes to `master`. Requires `NUGET_API_KEY` secret in the `nuget-deploy` environment.
+`.github/workflows/dotnet.yml` builds, tests and packs on pushes and pull requests to `main` that touch `Benday.SqlUtils/src`, `Benday.SqlUtils/test` or the workflow. On a push to `main` the `deploy` job then publishes to NuGet.org and creates a `v{version}` tag and GitHub release with the package attached.
+
+Publishing uses NuGet trusted publishing (OIDC): `NuGet/login` exchanges the GitHub token for a short-lived key, so there is no stored API key. It needs the `NUGET_USER` secret (the nuget.org username) in the `nuget-deploy` environment and a trusted publishing policy on nuget.org for this workflow file.
+
+A version already on NuGet is skipped and gets no new release, so bump `<Version>` in `Benday.SqlUtils.SqlUtilCli.csproj` to ship. `Program.cs` reads the version from the assembly.
 
 ## Sample Data
 

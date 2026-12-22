@@ -51,10 +51,21 @@ Everything starts with a connection. After you've installed sqlutil, run `sqluti
 Connections are named and you can have as many as you'd like.
 
 ### Set a Default Connection
-There's one default connection. If you only work with one database, run `sqlutil addconnection --server {server} --database {database} --default` and that will set your default connection. Once set, all commands will use it automatically without needing `--connectionname`.
+There's one default connection. If you only work with one database, add it with `--default` and every command will use it automatically without needing `--connectionname`.
+
+```bash
+# SQL Server login
+sqlutil addconnection --name mydb --server {server} --database {database} --username {username} --password {password} --default
+
+# Windows integrated security
+sqlutil addconnection --name mydb --server {server} --database {database} --integratedsecurity --default
+
+# or hand it a whole connection string
+sqlutil addconnection --name mydb --connectionstring "{connectionstring}" --default
+```
 
 ### Additional Named Connections
-To add additional named connections, run `sqlutil addconnection --name {name} --server {server} --database {database}`.
+To add additional named connections, run the same command with a different `--name` and without `--default`.
 
 ### Running Commands
 Once you've set a default connection, you can run any sqlutil command without having to specify any additional connection info.
@@ -66,10 +77,38 @@ You can also skip saved connections entirely and supply `--connectionstring {con
 Arguments are written `--name value`. The older `/name:value` form still works but is deprecated and prints a warning.
 
 ### Managing Connections
-To add or update a connection use `sqlutil addconnection`. To list connections use `sqlutil listconnections`. To delete a connection use `sqlutil removeconnection`.
+To add or update a connection use `sqlutil addconnection`. To list connections use `sqlutil listconnections`. To delete a connection use `sqlutil removeconnection`. To check that one works use `sqlutil testconnection`.
+
+Connections are saved in `config.json` in a `sqlutil` folder under your user profile. **Connection strings are stored as plain text, passwords included**, and `listconnections` prints them, so prefer integrated security or a low-privilege login where you can.
+
+## Examples
+```bash
+# what is on this server, and how big is it?
+sqlutil listdatabases
+sqlutil listdatabasefiles
+sqlutil listdatabasefiles --database Sales
+
+# find things
+sqlutil searchtables --search customer
+sqlutil searchcolumns --search email --datatype varchar
+sqlutil searchproccode --search "UPDATE Orders"
+sqlutil describetable --table Customers
+
+# query and export
+sqlutil runquery --query "select top 10 * from Customers" --filename customers.csv
+sqlutil exportdata --query "select * from Lookup" --scripttype mergeinto --filename lookup.sql
+
+# script out a cleanup of overgrown transaction logs (review before running it)
+sqlutil generatetruncatescript --targetsizemb 256 --backuppath D:\Backups --filename shrink-logs.sql
+
+# compare two databases
+sqlutil comparedb --connectionname1 dev --connectionname2 prod
+```
+
+Run `sqlutil` with no arguments for the command list, and `sqlutil {command} --help` for a command's arguments.
 
 ## GUI Option
-> **Prefer a graphical interface?** Run `sqlutil gui` to launch the sqlutil GUI — a point-and-click interface for all the same functionality without the command line.
+> **Prefer a graphical interface?** Run `sqlutil gui` to launch the sqlutil GUI — a point-and-click interface for all the same functionality without the command line. It needs the cmdui tool, which is installed separately: `dotnet tool install Benday.CommandsFramework.CmdUi -g`
 
 ## Commands
 | Category | Command Name | Description |
@@ -83,7 +122,7 @@ To add or update a connection use `sqlutil addconnection`. To list connections u
 | Schema Introspection | [listtables](#listtables) | List all tables in a database |
 | Schema Introspection | [describetable](#describetable) | Show columns and types for a specific table |
 | Search | [searchtables](#searchtables) | Search for tables by name pattern |
-| Search | [searchcolumns](#searchcolumns) | Search for columns by name or data type pattern |
+| Search | [searchcolumns](#searchcolumns) | Search for columns by name pattern, optionally filtered by data type |
 | Search | [searchcolumndata](#searchcolumndata) | Search for text within table column data |
 | Search | [searchprocs](#searchprocs) | Search for stored procedures by name pattern |
 | Search | [searchproccode](#searchproccode) | Search stored procedure source code for text |
@@ -96,20 +135,22 @@ To add or update a connection use `sqlutil addconnection`. To list connections u
 | Database Comparison | [compareprocs](#compareprocs) | Compare stored procedure and function definitions between two databases |
 | Sessions | [listsessions](#listsessions) | List active database sessions |
 
+The tool also has `get-configuration`, `set-configuration`, `remove-configuration` and `check-configuration` for working with the stored values directly. Release notes for each version are on the [releases page](https://github.com/benday-inc/sqlutil/releases).
+
 # Connection Management
 ## <a name="addconnection"></a> addconnection
 **Add or update a saved database connection.**
 ### Arguments
 | Argument | Is Optional | Data Type | Description |
 | --- | --- | --- | --- |
-| name | Optional | String | Name for the connection. Omit to update the default connection. |
+| name | Required | String | Name for the connection |
 | connectionstring | Optional | String | Full SQL Server connection string (alternative to specifying individual fields) |
 | server | Optional | String | SQL Server hostname or instance (e.g. `localhost` or `server\instance`) |
 | database | Optional | String | Database name |
 | integratedsecurity | Optional | Boolean | Use Windows integrated security instead of username/password |
 | username | Optional | String | SQL Server login username |
 | password | Optional | String | SQL Server login password |
-| trustservercertificate | Optional | Boolean | Trust the server certificate (useful for local/dev servers) |
+| trustservercertificate | Optional | Boolean | Trust the server certificate (default: true) |
 | default | Optional | Boolean | Also save this connection as the default |
 
 ## <a name="listconnections"></a> listconnections
@@ -184,13 +225,13 @@ On Azure SQL Database, where a connection only sees the files of its own databas
 | match | Optional | String | Match method: `contains` (default), `exact`, `startswith`, `endswith` |
 
 ## <a name="searchcolumns"></a> searchcolumns
-**Search for columns by name or data type pattern.**
+**Search for columns by name pattern, optionally filtered by data type.** Supply `search`, `datatype`, or both.
 ### Arguments
 | Argument | Is Optional | Data Type | Description |
 | --- | --- | --- | --- |
 | connectionname | Optional | String | Name of a saved connection |
 | connectionstring | Optional | String | SQL Server connection string |
-| search | Optional | String | Column name search pattern |
+| search | Optional | String | Column name search pattern (supports `%` wildcards) |
 | datatype | Optional | String | Data type filter pattern (e.g. `varchar`, `int`) |
 | match | Optional | String | Match method: `contains` (default), `exact`, `startswith`, `endswith` |
 
