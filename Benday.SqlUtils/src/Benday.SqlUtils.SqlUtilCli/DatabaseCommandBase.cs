@@ -96,6 +96,28 @@ public abstract class DatabaseCommandBase : Command
         return util;
     }
 
+    protected bool GetFlag(string argumentName)
+    {
+        return Arguments.HasValue(argumentName) && Arguments.GetBooleanValue(argumentName);
+    }
+
+    /// <summary>
+    /// The connection arguments as they were typed, to put in a command line that is
+    /// shown to the user. A connection string is never repeated, since it can hold a
+    /// password.
+    /// </summary>
+    protected string GetConnectionArgumentsForDisplay()
+    {
+        if (Arguments.HasValue(ArgConnectionString))
+        {
+            return $" --{ArgConnectionString} \"<connection string>\"";
+        }
+
+        return Arguments.HasValue(ArgConnectionName)
+            ? $" --{ArgConnectionName} {Arguments.GetStringValue(ArgConnectionName)}"
+            : string.Empty;
+    }
+
     protected void WriteUnreachableDatabases(List<string> databaseNames)
     {
         foreach (var name in databaseNames)

@@ -110,6 +110,102 @@ namespace Benday.SqlUtils.UnitTests
         }
 
         [TestMethod]
+        public void SwitchToSimple_SwitchesShrinksAndSwitchesBack()
+        {
+            var files = new List<DatabaseFileInfo>
+            {
+                CreateFile("Sales", "Sales_log", "LOG", 2048, recoveryModel: "FULL")
+            };
+
+            var generator = new LogTruncateScriptGenerator { SwitchToSimple = true };
+
+            var actual = generator.Generate(files);
+
+            var toSimple = actual.IndexOf("ALTER DATABASE [Sales] SET RECOVERY SIMPLE;", StringComparison.Ordinal);
+            var shrink = actual.IndexOf("DBCC SHRINKFILE (N'Sales_log', 64);", StringComparison.Ordinal);
+            var toFull = actual.IndexOf("ALTER DATABASE [Sales] SET RECOVERY FULL;", StringComparison.Ordinal);
+
+            Assert.IsGreaterThanOrEqualTo(0, toSimple);
+            Assert.IsGreaterThan(toSimple, shrink);
+            Assert.IsGreaterThan(shrink, toFull);
+            Assert.DoesNotContain("BACKUP LOG", actual);
+            StringAssert.Contains(actual, "-- BACKUP DATABASE [Sales] TO DISK = N'<backup directory>Sales.bak';");
+            StringAssert.StartsWith(actual, "-- This script truncates logs by switching databases to the SIMPLE");
+        }
+
+        [TestMethod]
+        public void SwitchToSimple_KeepSimple_DoesNotSwitchBack()
+        {
+            var files = new List<DatabaseFileInfo>
+            {
+                CreateFile("Sales", "Sales_log", "LOG", 2048, recoveryModel: "BULK_LOGGED")
+            };
+
+            var generator = new LogTruncateScriptGenerator { SwitchToSimple = true, KeepSimple = true };
+
+            var actual = generator.Generate(files);
+
+            StringAssert.Contains(actual, "SET RECOVERY SIMPLE;");
+            Assert.DoesNotContain("SET RECOVERY BULK_LOGGED", actual);
+            StringAssert.Contains(actual, "-- Left in SIMPLE (it was BULK_LOGGED).");
+        }
+
+        [TestMethod]
+        public void SwitchToSimple_DatabaseInAvailabilityGroup_BacksUpTheLogInstead()
+        {
+            var file = CreateFile("Sales", "Sales_log", "LOG", 2048, recoveryModel: "FULL");
+            file.IsInAvailabilityGroup = true;
+
+            var generator = new LogTruncateScriptGenerator { SwitchToSimple = true, BackupDirectory = @"D:\b" };
+
+            var actual = generator.Generate(new List<DatabaseFileInfo> { file });
+
+            Assert.DoesNotContain("SET RECOVERY", actual);
+            StringAssert.Contains(actual, "BACKUP LOG [Sales] TO DISK");
+            StringAssert.Contains(actual, "In an availability group");
+        }
+
+        [TestMethod]
+        public void SwitchToSimple_DatabaseAlreadySimple_IsJustShrunk()
+        {
+            var files = new List<DatabaseFileInfo> { CreateFile("Sales", "Sales_log", "LOG", 2048) };
+
+            var actual = new LogTruncateScriptGenerator { SwitchToSimple = true }.Generate(files);
+
+            Assert.DoesNotContain("ALTER DATABASE", actual);
+            StringAssert.Contains(actual, "DBCC SHRINKFILE (N'Sales_log', 64);");
+        }
+
+        [TestMethod]
+        public void CompressBackup_AddsWithCompression()
+        {
+            var files = new List<DatabaseFileInfo>
+            {
+                CreateFile("Sales", "Sales_log", "LOG", 2048, recoveryModel: "FULL")
+            };
+
+            var generator = new LogTruncateScriptGenerator { BackupDirectory = @"D:\Backups", CompressBackup = true };
+
+            StringAssert.Contains(generator.Generate(files),
+                @"BACKUP LOG [Sales] TO DISK = N'D:\Backups\Sales_log.trn' WITH COMPRESSION;");
+        }
+
+        [TestMethod]
+        public void Drive_OnlyLogFilesOnThatDrive()
+        {
+            var onE = CreateFile("OnE", "OnE_log", "LOG", 2048);
+            onE.PhysicalName = @"E:\sql-log\OnE_log.ldf";
+            var onD = CreateFile("OnD", "OnD_log", "LOG", 2048);
+            onD.PhysicalName = @"D:\sql-log\OnD_log.ldf";
+
+            var actual = new LogTruncateScriptGenerator { Drive = "E" }.Generate(
+                new List<DatabaseFileInfo> { onE, onD });
+
+            StringAssert.Contains(actual, "USE [OnE];");
+            Assert.DoesNotContain("OnD", actual);
+        }
+
+        [TestMethod]
         public void LogFilesAtOrBelowTargetSizeAreSkipped()
         {
             var files = new List<DatabaseFileInfo>

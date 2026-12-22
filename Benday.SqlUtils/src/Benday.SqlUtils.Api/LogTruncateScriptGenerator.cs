@@ -14,6 +14,8 @@ namespace Benday.SqlUtils.Api
     {
         public const int DefaultTargetSizeInMegabytes = 64;
 
+        private bool _SwitchedADatabaseToSimple;
+
         private static readonly string[] _SystemDatabases =
             new[] { "master", "model", "msdb", "tempdb" };
 
@@ -34,6 +36,29 @@ namespace Benday.SqlUtils.Api
         /// </summary>
         public bool IncludeSystemDatabases { get; set; }
 
+        /// <summary>
+        /// Truncate the log by switching the database to the SIMPLE recovery model
+        /// instead of backing the log up. Needs no backup space, and discards the log:
+        /// point-in-time recovery is lost until the next full backup.
+        /// </summary>
+        public bool SwitchToSimple { get; set; }
+
+        /// <summary>
+        /// With <see cref="SwitchToSimple"/>, leave the database in SIMPLE rather than
+        /// switching it back to the recovery model it had.
+        /// </summary>
+        public bool KeepSimple { get; set; }
+
+        /// <summary>
+        /// Add WITH COMPRESSION to the backups. Not every edition supports it.
+        /// </summary>
+        public bool CompressBackup { get; set; }
+
+        /// <summary>
+        /// Only log files on this drive or under this folder. Blank for all of them.
+        /// </summary>
+        public string Drive { get; set; } = string.Empty;
+
         public string Generate(IEnumerable<DatabaseFileInfo> files)
         {
             if (files == null)
@@ -49,14 +74,25 @@ namespace Benday.SqlUtils.Api
 
             var builder = new StringBuilder();
 
+            _SwitchedADatabaseToSimple = false;
+
             var databases = files
-                .Where(x => x.IsLogFile)
+                .Where(x => x.IsLogFile && x.IsOnDrive(Drive))
                 .GroupBy(x => x.DatabaseName, StringComparer.OrdinalIgnoreCase)
                 .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase);
 
             foreach (var database in databases)
             {
                 AppendDatabase(builder, database.Key, database.ToList());
+            }
+
+            if (_SwitchedADatabaseToSimple)
+            {
+                builder.Insert(0,
+                    "-- This script truncates logs by switching databases to the SIMPLE recovery model." + Environment.NewLine +
+                    "-- That discards the log: point-in-time recovery is lost until the next full backup," + Environment.NewLine +
+                    "-- and it breaks log shipping and database mirroring. Do not run it on a database" + Environment.NewLine +
+                    "-- that uses either." + Environment.NewLine + Environment.NewLine);
             }
 
             return builder.ToString();
@@ -110,6 +146,25 @@ namespace Benday.SqlUtils.Api
                     "while connected to this database.");
             }
 
+            var viaSimple = SwitchToSimple && isSimple == false &&
+                first.HasManagedBackups == false && first.IsInAvailabilityGroup == false;
+
+            if (SwitchToSimple && isSimple == false && first.IsInAvailabilityGroup)
+            {
+                builder.AppendLine(
+                    "-- In an availability group, which needs FULL recovery, so the log is " +
+                    "backed up rather than switching to SIMPLE.");
+            }
+
+            if (viaSimple)
+            {
+                _SwitchedADatabaseToSimple = true;
+
+                builder.AppendLine("USE [master];");
+                builder.AppendLine($"ALTER DATABASE {QuoteName(databaseName)} SET RECOVERY SIMPLE;");
+                builder.AppendLine("GO");
+            }
+
             builder.AppendLine($"USE {QuoteName(databaseName)};");
 
             if (first.HasManagedBackups)
@@ -117,7 +172,7 @@ namespace Benday.SqlUtils.Api
                 builder.AppendLine(
                     "-- Azure takes the log backups, so there is no BACKUP LOG to run first.");
             }
-            else if (isSimple == false)
+            else if (isSimple == false && viaSimple == false)
             {
                 AppendLogBackup(builder, databaseName, first.RecoveryModel);
             }
@@ -131,8 +186,68 @@ namespace Benday.SqlUtils.Api
                     $"-- currently {file.SizeInMegabytes.ToString("0.00", CultureInfo.InvariantCulture)} MB");
             }
 
+            if (isSimple == false && viaSimple == false && first.HasManagedBackups == false)
+            {
+                builder.AppendLine(
+                    "-- If the file barely shrinks, run the BACKUP LOG and DBCC SHRINKFILE again: " +
+                    "the part of the log in use is often at the end of the file.");
+            }
+
             builder.AppendLine("GO");
+
+            if (viaSimple)
+            {
+                AppendAfterSimple(builder, databaseName, first.RecoveryModel);
+            }
+
             builder.AppendLine();
+        }
+
+        private void AppendAfterSimple(StringBuilder builder, string databaseName, string recoveryModel)
+        {
+            if (KeepSimple)
+            {
+                builder.AppendLine(
+                    $"-- Left in SIMPLE (it was {recoveryModel}). The log now truncates on its own, " +
+                    "and restores are to the last full or differential backup only.");
+                return;
+            }
+
+            builder.AppendLine("USE [master];");
+            builder.AppendLine(
+                $"ALTER DATABASE {QuoteName(databaseName)} SET RECOVERY {recoveryModel};");
+            builder.AppendLine("GO");
+            builder.AppendLine(
+                $"-- Take a full backup now. Until then {recoveryModel} recovery protects nothing, " +
+                "and without log backups afterwards the log will grow again.");
+
+            var directory = string.IsNullOrWhiteSpace(BackupDirectory)
+                ? "<backup directory>"
+                : GetBackupDirectoryWithSeparator();
+
+            var fileName = GetBackupFileName(databaseName).Replace("_log.trn", ".bak");
+
+            builder.AppendLine(
+                $"-- BACKUP DATABASE {QuoteName(databaseName)} TO DISK = " +
+                $"{QuoteString(directory + fileName)}{GetBackupOptions()};");
+        }
+
+        private string GetBackupOptions()
+        {
+            return CompressBackup ? " WITH COMPRESSION" : string.Empty;
+        }
+
+        private string GetBackupDirectoryWithSeparator()
+        {
+            var directory = BackupDirectory.Trim();
+            var separator = directory.Contains("/") ? "/" : "\\";
+
+            if (directory.EndsWith("/") == false && directory.EndsWith("\\") == false)
+            {
+                directory += separator;
+            }
+
+            return directory;
         }
 
         private void AppendLogBackup(StringBuilder builder, string databaseName, string recoveryModel)
@@ -146,21 +261,13 @@ namespace Benday.SqlUtils.Api
                     "-- Set a backup path and uncomment, or the shrink will free little or nothing.");
                 builder.AppendLine(
                     $"-- BACKUP LOG {QuoteName(databaseName)} TO DISK = " +
-                    $"{QuoteString("<backup directory>" + GetBackupFileName(databaseName))};");
+                    $"{QuoteString("<backup directory>" + GetBackupFileName(databaseName))}{GetBackupOptions()};");
             }
             else
             {
-                var directory = BackupDirectory.Trim();
-                var separator = directory.Contains("/") ? "/" : "\\";
-
-                if (directory.EndsWith("/") == false && directory.EndsWith("\\") == false)
-                {
-                    directory += separator;
-                }
-
                 builder.AppendLine(
                     $"BACKUP LOG {QuoteName(databaseName)} TO DISK = " +
-                    $"{QuoteString(directory + GetBackupFileName(databaseName))};");
+                    $"{QuoteString(GetBackupDirectoryWithSeparator() + GetBackupFileName(databaseName))}{GetBackupOptions()};");
             }
         }
 

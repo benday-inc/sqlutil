@@ -17,6 +17,11 @@ namespace Benday.SqlUtils.Api
         public const string ColumnIsReadOnly = "is_read_only";
         public const string ColumnPhysicalName = "physical_name";
         public const string ColumnEngineEdition = "engine_edition";
+        public const string ColumnIsInAvailabilityGroup = "is_in_availability_group";
+
+        public const string ColumnVolumeMountPoint = "volume_mount_point";
+        public const string ColumnVolumeTotalMegabytes = "total_mb";
+        public const string ColumnVolumeFreeMegabytes = "free_mb";
 
         public const string ParameterDatabaseName = "DATABASE_NAME";
 
@@ -46,7 +51,8 @@ namespace Benday.SqlUtils.Api
     d.state_desc AS state,
     CAST(d.is_read_only AS int) AS is_read_only,
     f.physical_name,
-    CAST(SERVERPROPERTY('EngineEdition') AS int) AS engine_edition";
+    CAST(SERVERPROPERTY('EngineEdition') AS int) AS engine_edition,
+    CASE WHEN d.replica_id IS NULL THEN 0 ELSE 1 END AS is_in_availability_group";
 
         /// <summary>
         /// Files for every database on the instance.
@@ -83,5 +89,22 @@ ORDER BY f.type, f.file_id";
         /// </summary>
         public const string OnlineDatabaseNames =
             "SELECT name FROM sys.databases WHERE state_desc = 'ONLINE' ORDER BY name";
+
+        /// <summary>
+        /// How full each database's log is: Database Name, Log Size (MB), Log Space Used (%).
+        /// </summary>
+        public const string LogSpace = "DBCC SQLPERF(LOGSPACE)";
+
+        /// <summary>
+        /// Size and free space of every volume that holds a database file. Not available
+        /// on Azure SQL Database.
+        /// </summary>
+        public const string Volumes = @"SELECT DISTINCT
+    s.volume_mount_point,
+    CAST(s.total_bytes / 1048576.0 AS decimal(18, 2)) AS total_mb,
+    CAST(s.available_bytes / 1048576.0 AS decimal(18, 2)) AS free_mb
+FROM sys.master_files f
+CROSS APPLY sys.dm_os_volume_stats(f.database_id, f.file_id) s
+ORDER BY s.volume_mount_point";
     }
 }

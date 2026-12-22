@@ -147,6 +147,64 @@ and tc.constraint_type='primary key'";
         }
 
         /// <summary>
+        /// How full each database's log is, 0 to 100, by database name. Empty when the
+        /// server will not say.
+        /// </summary>
+        public Dictionary<string, decimal> GetLogUsedPercentByDatabase()
+        {
+            AssertIsInitialized();
+
+            var returnValue = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+
+            DataTable result;
+
+            try
+            {
+                result = RunQuery(DatabaseFileQueries.LogSpace);
+            }
+            catch (SqlException)
+            {
+                return returnValue;
+            }
+
+            if (result == null || result.Columns.Count < 3)
+            {
+                return returnValue;
+            }
+
+            foreach (DataRow row in result.Rows)
+            {
+                if (row.IsNull(0) || row.IsNull(2))
+                {
+                    continue;
+                }
+
+                returnValue[row[0].ToString()] = Convert.ToDecimal(
+                    row[2], System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            return returnValue;
+        }
+
+        /// <summary>
+        /// Size and free space of every volume that holds a database file, or null where
+        /// the server does not expose it (Azure SQL Database).
+        /// </summary>
+        public DataTable GetVolumes()
+        {
+            AssertIsInitialized();
+
+            try
+            {
+                return RunQuery(DatabaseFileQueries.Volumes);
+            }
+            catch (SqlException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
         /// Azure SQL Database has no sys.master_files, and a connection only sees the
         /// files of the database it is connected to. So connect to each one in turn.
         /// </summary>

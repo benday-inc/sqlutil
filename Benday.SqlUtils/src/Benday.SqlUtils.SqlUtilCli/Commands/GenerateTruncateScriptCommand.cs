@@ -13,6 +13,10 @@ public class GenerateTruncateScriptCommand : DatabaseCommandBase
     private const string ArgBackupPath = "backuppath";
     private const string ArgIncludeSystem = "includesystem";
     private const string ArgFilename = "filename";
+    private const string ArgSwitchToSimple = "switchtosimple";
+    private const string ArgKeepSimple = "keepsimple";
+    private const string ArgCompressBackup = "compressbackup";
+    private const string ArgDrive = "drive";
 
     public GenerateTruncateScriptCommand(CommandExecutionInfo info, ITextOutputProvider outputProvider)
         : base(info, outputProvider) { }
@@ -32,6 +36,21 @@ public class GenerateTruncateScriptCommand : DatabaseCommandBase
         args.AddString(ArgBackupPath)
             .AsNotRequired()
             .WithDescription("Directory on the SQL Server for log backups of databases in the FULL or BULK_LOGGED recovery model. Without it, the BACKUP LOG statement is written as a comment.");
+        args.AddBoolean(ArgSwitchToSimple)
+            .AsNotRequired()
+            .AllowEmptyValue()
+            .WithDescription("Truncate by switching each database to SIMPLE recovery, shrinking, and switching back, instead of backing up the log. Needs no backup space, but discards the log: point-in-time recovery is lost until the next full backup.");
+        args.AddBoolean(ArgKeepSimple)
+            .AsNotRequired()
+            .AllowEmptyValue()
+            .WithDescription("With switchtosimple: leave the databases in SIMPLE recovery so the logs do not grow back");
+        args.AddBoolean(ArgCompressBackup)
+            .AsNotRequired()
+            .AllowEmptyValue()
+            .WithDescription("Add WITH COMPRESSION to the backup statements");
+        args.AddString(ArgDrive)
+            .AsNotRequired()
+            .WithDescription("Only log files on this drive or under this folder (e.g. E or E:\\sql-log)");
         args.AddBoolean(ArgIncludeSystem)
             .AsNotRequired()
             .AllowEmptyValue()
@@ -80,6 +99,10 @@ public class GenerateTruncateScriptCommand : DatabaseCommandBase
                 ? Arguments.GetStringValue(ArgBackupPath)
                 : string.Empty,
             // naming a system database is asking for it
+            SwitchToSimple = GetFlag(ArgSwitchToSimple) || GetFlag(ArgKeepSimple),
+            KeepSimple = GetFlag(ArgKeepSimple),
+            CompressBackup = GetFlag(ArgCompressBackup),
+            Drive = Arguments.HasValue(ArgDrive) ? Arguments.GetStringValue(ArgDrive) : string.Empty,
             IncludeSystemDatabases = databaseName != null ||
                 (Arguments.HasValue(ArgIncludeSystem) && Arguments.GetBooleanValue(ArgIncludeSystem))
         };

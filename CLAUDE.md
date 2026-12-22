@@ -47,11 +47,12 @@ The solution has three projects:
    - `SqlDataExporter` — Exports query results as INSERT/MERGE scripts
    - `DatabaseFileQueries` / `DatabaseFileInfo` — Data and log file sizes per database
    - `LogTruncateScriptGenerator` — Generates the log truncate/shrink script
+   - `LogCleanupAdvisor` — Decides what to suggest for each transaction log (used by `suggestcleanup`)
 
 2. **`Benday.SqlUtils.SqlUtilCli`** — CLI executable. Key classes:
    - `Program.cs` — Entry point using `Benday.CommandsFramework`'s `DefaultProgram`, which auto-discovers commands via `[Command]` attributes. Sets `TuiHost` (from `Benday.CommandsFramework.Tui`) so `sqlutil tui` works
    - `DatabaseCommandBase` — Abstract base for all commands; handles connection resolution, argument management, and DataTable display
-   - `Commands/` — 21 concrete command implementations
+   - `Commands/` — 22 concrete command implementations
 
 3. **`Benday.SqlUtils.UnitTests`** — MSTest unit tests
 

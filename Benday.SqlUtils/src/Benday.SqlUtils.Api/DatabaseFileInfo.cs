@@ -40,6 +40,43 @@ namespace Benday.SqlUtils.Api
             }
         }
 
+        /// <summary>
+        /// An availability group needs FULL recovery, so the database cannot be
+        /// switched to SIMPLE.
+        /// </summary>
+        public bool IsInAvailabilityGroup { get; set; }
+
+        /// <summary>
+        /// How full the database's log is, 0 to 100, or null when not known.
+        /// </summary>
+        public decimal? LogUsedPercent { get; set; }
+
+        /// <summary>
+        /// Is the file on this drive or under this folder? 'E', 'E:' and 'E:\' all mean
+        /// drive E. A blank drive matches every file.
+        /// </summary>
+        public bool IsOnDrive(string drive)
+        {
+            return IsPathOnDrive(PhysicalName, drive);
+        }
+
+        public static bool IsPathOnDrive(string path, string drive)
+        {
+            if (string.IsNullOrWhiteSpace(drive))
+            {
+                return true;
+            }
+
+            var prefix = drive.Trim();
+
+            if (prefix.Length == 1 && char.IsLetter(prefix[0]))
+            {
+                prefix += ":";
+            }
+
+            return (path ?? string.Empty).StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        }
+
         public bool IsLogFile
         {
             get
@@ -70,7 +107,8 @@ namespace Benday.SqlUtils.Api
                     State = GetString(row, DatabaseFileQueries.ColumnState),
                     IsReadOnly = GetDecimal(row, DatabaseFileQueries.ColumnIsReadOnly) != 0,
                     PhysicalName = GetString(row, DatabaseFileQueries.ColumnPhysicalName),
-                    EngineEdition = (int)GetDecimal(row, DatabaseFileQueries.ColumnEngineEdition)
+                    EngineEdition = (int)GetDecimal(row, DatabaseFileQueries.ColumnEngineEdition),
+                    IsInAvailabilityGroup = GetDecimal(row, DatabaseFileQueries.ColumnIsInAvailabilityGroup) != 0
                 });
             }
 

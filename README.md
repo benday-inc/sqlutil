@@ -87,6 +87,11 @@ Connections are saved in `config.json` in a `sqlutil` folder under your user pro
 sqlutil listdatabases
 sqlutil listdatabasefiles
 sqlutil listdatabasefiles --database Sales
+sqlutil listdatabasefiles --type log --drive E
+
+# a disk is filling up: what is using it, and what should I do?
+sqlutil suggestcleanup
+sqlutil suggestcleanup --drive E
 
 # find things
 sqlutil searchtables --search customer
@@ -99,7 +104,8 @@ sqlutil runquery --query "select top 10 * from Customers" --filename customers.c
 sqlutil exportdata --query "select * from Lookup" --scripttype mergeinto --filename lookup.sql
 
 # script out a cleanup of overgrown transaction logs (review before running it)
-sqlutil generatetruncatescript --targetsizemb 256 --backuppath D:\Backups --filename shrink-logs.sql
+sqlutil generatetruncatescript --targetsizemb 1024 --backuppath D:\Backups --compressbackup --filename shrink-logs.sql
+sqlutil generatetruncatescript --targetsizemb 1024 --switchtosimple --filename shrink-logs.sql
 
 # compare two databases
 sqlutil comparedb --connectionname1 dev --connectionname2 prod
@@ -116,6 +122,7 @@ Where a command lists things, the result opens as a table you can move through, 
 | --- | --- | --- |
 | `listtables`, `searchtables`, `searchcolumns` | `describetable` for that row's schema and table | |
 | `listdatabases` | `listdatabasefiles` for that database | |
+| `listdatabasefiles` (log rows), `suggestcleanup` | `generatetruncatescript` for that database | |
 | `listconnections` | `testconnection` for that connection | `listtables` for that connection |
 
 The connection you ran the first command with carries over to the next one.
@@ -131,7 +138,8 @@ The connection you ran the first command with carries over to the next one.
 | Connection Management | [removeconnection](#removeconnection) | Remove a saved database connection |
 | Connection Management | [testconnection](#testconnection) | Test connectivity to a database |
 | Schema Introspection | [listdatabases](#listdatabases) | List all databases on a SQL Server instance |
-| Schema Introspection | [listdatabasefiles](#listdatabasefiles) | List the data and log files and their sizes for one or all databases |
+| Schema Introspection | [listdatabasefiles](#listdatabasefiles) | List the data and log files and their sizes for one or all databases, largest first |
+| Schema Introspection | [suggestcleanup](#suggestcleanup) | Show how full the disks are, which transaction logs are using the space, and what to do about each |
 | Schema Introspection | [listtables](#listtables) | List all tables in a database |
 | Schema Introspection | [describetable](#describetable) | Show columns and types for a specific table |
 | Search | [searchtables](#searchtables) | Search for tables by name pattern |
@@ -196,7 +204,7 @@ The tool also has `get-configuration`, `set-configuration`, `remove-configuratio
 | connectionstring | Optional | String | SQL Server connection string |
 
 ## <a name="listdatabasefiles"></a> listdatabasefiles
-**List the data and log files and their sizes for one or all databases.**
+**List the data and log files and their sizes for one or all databases, largest first.**
 
 Shows each file's size, max size and growth setting, along with the database's recovery model and what, if anything, is keeping its log from being reused. Ends with a total split into data and log.
 
@@ -207,6 +215,23 @@ On Azure SQL Database, where a connection only sees the files of its own databas
 | connectionname | Optional | String | Name of a saved connection |
 | connectionstring | Optional | String | SQL Server connection string |
 | database | Optional | String | Database to list files for (default: all databases on the server) |
+| sortby | Optional | String | Sort order: `size` (default, largest first) or `name` (database, then file) |
+| type | Optional | String | Which files: `all` (default), `data`, or `log` |
+| drive | Optional | String | Only files on this drive or under this folder (e.g. `E` or `E:\sql-log`) |
+
+## <a name="suggestcleanup"></a> suggestcleanup
+**Show how full the disks are, which transaction logs are using the space, and what to do about each.** It changes nothing.
+
+The output has three parts: the volumes that hold database files, fullest first; every transaction log, largest first, with how full it is, what is stopping it being reused, and a suggestion; and the `generatetruncatescript` command to run next.
+
+A log that is waiting for a log backup nobody is taking gets "back up the log or switch to SIMPLE, then shrink". A log held by an open transaction, a lagging replica, replication, or a running backup is marked as not shrinkable yet, with the reason. Disk free space is not available on Azure SQL Database.
+### Arguments
+| Argument | Is Optional | Data Type | Description |
+| --- | --- | --- | --- |
+| connectionname | Optional | String | Name of a saved connection |
+| connectionstring | Optional | String | SQL Server connection string |
+| minsizemb | Optional | Int32 | Log files larger than this many MB get a suggestion, and it is the size a shrink would aim for (default: 1024) |
+| drive | Optional | String | Only log files on this drive or under this folder (e.g. `E` or `E:\sql-log`) |
 
 ## <a name="listtables"></a> listtables
 **List all tables in a database.**
@@ -319,6 +344,8 @@ The script is written to stdout or a file. It is never run for you — review it
 
 For each database with a log file larger than the target size, the script issues a `CHECKPOINT` and a `DBCC SHRINKFILE` on the log. Data files are left alone. A database in the `FULL` or `BULK_LOGGED` recovery model only truncates its log on a log backup, so the script puts a `BACKUP LOG` ahead of the shrink: a real one if you supply `--backuppath`, otherwise a commented-out one for you to fill in. System databases, offline databases and read-only databases are skipped.
 
+With `--switchtosimple` the script truncates each log by switching the database to the `SIMPLE` recovery model, shrinking, and switching back, instead of backing the log up. That needs no backup space and is quick, but it **discards the log**: point-in-time recovery is lost until the next full backup, and it breaks log shipping and database mirroring. A database in an availability group is left in `FULL` and gets a log backup instead. `--keepsimple` leaves the databases in `SIMPLE`, which stops the logs growing back.
+
 Azure SQL Database and Managed Instance take their own log backups, so no `BACKUP LOG` is written for them. Azure SQL Database also cannot switch databases with `USE`, so each batch has to be run while connected to its database.
 ### Arguments
 | Argument | Is Optional | Data Type | Description |
@@ -328,6 +355,10 @@ Azure SQL Database and Managed Instance take their own log backups, so no `BACKU
 | database | Optional | String | Database to generate the script for (default: all user databases on the server) |
 | targetsizemb | Optional | Int32 | Size in MB to shrink each log file to (default: 64). Log files at or below this size are skipped. |
 | backuppath | Optional | String | Directory on the SQL Server for log backups of databases in the `FULL` or `BULK_LOGGED` recovery model |
+| switchtosimple | Optional | Boolean | Truncate by switching to `SIMPLE` recovery, shrinking, and switching back, instead of backing up the log |
+| keepsimple | Optional | Boolean | With `switchtosimple`: leave the databases in `SIMPLE` recovery so the logs do not grow back |
+| compressbackup | Optional | Boolean | Add `WITH COMPRESSION` to the backup statements |
+| drive | Optional | String | Only log files on this drive or under this folder (e.g. `E` or `E:\sql-log`) |
 | includesystem | Optional | Boolean | Include `master`, `model`, `msdb` and `tempdb` |
 | filename | Optional | String | Output file path (default: stdout) |
 
