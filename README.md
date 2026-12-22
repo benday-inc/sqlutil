@@ -107,6 +107,19 @@ sqlutil comparedb --connectionname1 dev --connectionname2 prod
 
 Run `sqlutil` with no arguments for the command list, and `sqlutil {command} --help` for a command's arguments.
 
+## Terminal UI
+Run `sqlutil tui` to browse the commands, fill one in as a form, and run it without leaving the terminal. Nothing extra to install.
+
+Where a command lists things, the result opens as a table you can move through, sort (`s`), filter (`/`) and refresh (`r`). Pressing enter on a row runs the natural next command for it, and `a` lists every action the row has:
+
+| In the results of | Enter on a row runs | Also on `a` |
+| --- | --- | --- |
+| `listtables`, `searchtables`, `searchcolumns` | `describetable` for that row's schema and table | |
+| `listdatabases` | `listdatabasefiles` for that database | |
+| `listconnections` | `testconnection` for that connection | `listtables` for that connection |
+
+The connection you ran the first command with carries over to the next one.
+
 ## GUI Option
 > **Prefer a graphical interface?** Run `sqlutil gui` to launch the sqlutil GUI — a point-and-click interface for all the same functionality without the command line. It needs the cmdui tool, which is installed separately: `dotnet tool install Benday.CommandsFramework.CmdUi -g`
 
@@ -212,6 +225,7 @@ On Azure SQL Database, where a connection only sees the files of its own databas
 | connectionname | Optional | String | Name of a saved connection |
 | connectionstring | Optional | String | SQL Server connection string |
 | table | Required | String | Name of the table to describe |
+| schema | Optional | String | Schema the table is in (default: any schema) |
 
 # Search
 ## <a name="searchtables"></a> searchtables

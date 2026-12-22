@@ -1,4 +1,5 @@
 using Benday.CommandsFramework;
+using Benday.CommandsFramework.DataFormatting;
 
 namespace Benday.SqlUtils.ShovelCli.Commands;
 
@@ -18,6 +19,9 @@ public class DescribeTableCommand : DatabaseCommandBase
         args.AddString("table")
             .AsRequired()
             .WithDescription("Name of the table to describe");
+        args.AddString("schema")
+            .AsNotRequired()
+            .WithDescription("Schema the table is in (default: any schema)");
 
         return args;
     }
@@ -27,7 +31,11 @@ public class DescribeTableCommand : DatabaseCommandBase
         var util = CreateDatabaseUtility();
         var tableName = Arguments.GetStringValue("table");
 
-        var description = util.DescribeTable(tableName);
+        var schemaName = Arguments.HasValue("schema")
+            ? Arguments.GetStringValue("schema")
+            : null;
+
+        var description = util.DescribeTable(tableName, schemaName);
 
         if (description.Columns.Count == 0)
         {
@@ -41,18 +49,11 @@ public class DescribeTableCommand : DatabaseCommandBase
             WriteLine();
         }
 
-        var maxCol = Math.Max(6, description.Columns.Max(c => c.ColumnName.Length));
-        var maxType = Math.Max(9, description.Columns.Max(c => c.DataType.Length));
-
-        WriteLine($"{"Column".PadRight(maxCol)}  {"Data Type".PadRight(maxType)}  {"Nullable"}  {"Identity"}");
-        WriteLine($"{new string('-', maxCol)}  {new string('-', maxType)}  {new string('-', 8)}  {new string('-', 8)}");
-
-        foreach (var col in description.Columns)
-        {
-            var nullable = col.IsNullable ? "Yes" : "No";
-            var identity = col.IsIdentity ? "Yes" : "No";
-            WriteLine($"{col.ColumnName.PadRight(maxCol)}  {col.DataType.PadRight(maxType)}  {nullable.PadRight(8)}  {identity}");
-        }
+        WriteTable(CommandTable.From(description.Columns, "Columns")
+            .Column("Column", x => x.ColumnName).AsKey()
+            .Column("Data Type", x => x.DataType)
+            .Column("Nullable", x => x.IsNullable ? "Yes" : "No")
+            .Column("Identity", x => x.IsIdentity ? "Yes" : "No"));
 
         WriteLine();
         WriteLine($"{description.Columns.Count} column(s).");

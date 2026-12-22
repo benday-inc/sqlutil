@@ -39,7 +39,7 @@ WHERE SPECIFIC_NAME LIKE @STORED_PROCEDURE_NAME
 ORDER BY SPECIFIC_NAME";
 
         var result = util.RunQuery(query, queryArgs);
-        WriteDataTable(result);
+        WriteDataTable(result, "Stored procedures");
 
         return Task.CompletedTask;
     }

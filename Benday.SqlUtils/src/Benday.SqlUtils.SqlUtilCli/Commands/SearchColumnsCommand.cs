@@ -5,6 +5,8 @@ namespace Benday.SqlUtils.ShovelCli.Commands;
 [Command(Name = "searchcolumns",
     Description = "Search for columns by name pattern, optionally filtered by data type",
     Category = "Search")]
+[RowAction("Describe", Command = "describetable",
+    Arguments = ["schema={table_schema}", "table={table_name}"])]
 public class SearchColumnsCommand : DatabaseCommandBase
 {
     public SearchColumnsCommand(CommandExecutionInfo info, ITextOutputProvider outputProvider)
@@ -68,7 +70,7 @@ ORDER BY COLUMN_NAME, TABLE_NAME";
         }
 
         var result = util.RunQuery(query, queryArgs);
-        WriteDataTable(result);
+        WriteDataTable(result, "Columns");
 
         return Task.CompletedTask;
     }

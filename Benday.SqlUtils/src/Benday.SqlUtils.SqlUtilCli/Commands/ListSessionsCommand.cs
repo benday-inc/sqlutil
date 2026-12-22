@@ -21,7 +21,7 @@ public class ListSessionsCommand : DatabaseCommandBase
     {
         var util = CreateDatabaseUtility();
         var result = util.RunQuery("exec sp_who2");
-        WriteDataTable(result);
+        WriteDataTable(result, "Sessions");
 
         return Task.CompletedTask;
     }

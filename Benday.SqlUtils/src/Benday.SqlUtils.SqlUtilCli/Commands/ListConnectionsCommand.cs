@@ -1,10 +1,13 @@
 using Benday.CommandsFramework;
+using Benday.CommandsFramework.DataFormatting;
 
 namespace Benday.SqlUtils.ShovelCli.Commands;
 
 [Command(Name = "listconnections",
     Description = "List all saved database connections",
     Category = "Connections")]
+[RowAction("Test", Command = "testconnection", Arguments = ["connectionname={Name}"])]
+[RowAction("Tables", Command = "listtables", Arguments = ["connectionname={Name}"])]
 public class ListConnectionsCommand : Command
 {
     public ListConnectionsCommand(CommandExecutionInfo info, ITextOutputProvider outputProvider)
@@ -24,22 +27,23 @@ public class ListConnectionsCommand : Command
 
         if (connections.Count == 0)
         {
-            WriteLine("No saved connections. Use 'shovel add-connection' to add one.");
+            WriteLine("No saved connections. Use 'sqlutil addconnection' to add one.");
             return Task.CompletedTask;
         }
 
-        var maxNameLen = connections.Max(c =>
-            c.Key.Substring(DatabaseCommandBase.ConnectionConfigPrefix.Length).Length);
-        maxNameLen = Math.Max(maxNameLen, 4); // "Name" header
+        var table = new CommandTable("Connections");
 
-        WriteLine($"{"Name".PadRight(maxNameLen)}  Connection String");
-        WriteLine($"{new string('-', maxNameLen)}  {new string('-', 40)}");
+        table.AddColumn("Name").AsKey();
+        table.AddColumn("Connection String");
 
         foreach (var kvp in connections.OrderBy(c => c.Key))
         {
-            var name = kvp.Key.Substring(DatabaseCommandBase.ConnectionConfigPrefix.Length);
-            WriteLine($"{name.PadRight(maxNameLen)}  {kvp.Value}");
+            table.AddRow(
+                kvp.Key.Substring(DatabaseCommandBase.ConnectionConfigPrefix.Length),
+                kvp.Value);
         }
+
+        WriteTable(table);
 
         WriteLine();
         WriteLine($"{connections.Count} connection(s).");

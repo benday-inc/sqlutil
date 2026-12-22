@@ -505,7 +505,7 @@ ORDER BY refcon.constraint_name";
         foreach (var d in diffs)
             table.Rows.Add(d.Source, d.DiffType, d.ObjectName, d.PropertyName, d.Value1, d.Value2);
 
-        WriteDataTable(table);
+        WriteDataTable(table, "Differences");
     }
 }
 

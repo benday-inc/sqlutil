@@ -5,6 +5,8 @@ namespace Benday.SqlUtils.ShovelCli.Commands;
 [Command(Name = "searchtables",
     Description = "Search for tables by name pattern",
     Category = "Search")]
+[RowAction("Describe", Command = "describetable",
+    Arguments = ["schema={table_schema}", "table={table_name}"])]
 public class SearchTablesCommand : DatabaseCommandBase
 {
     public SearchTablesCommand(CommandExecutionInfo info, ITextOutputProvider outputProvider)
@@ -39,7 +41,7 @@ where table_name like @TABLE_NAME
 order by table_name";
 
         var result = util.RunQuery(query, queryArgs);
-        WriteDataTable(result);
+        WriteDataTable(result, "Tables");
 
         return Task.CompletedTask;
     }

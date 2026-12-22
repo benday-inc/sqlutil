@@ -41,7 +41,7 @@ WHERE PARAMETER_NAME LIKE @STORED_PROCEDURE_PARAMETER_NAME
 ORDER BY SPECIFIC_NAME, ORDINAL_POSITION";
 
         var result = util.RunQuery(query, queryArgs);
-        WriteDataTable(result);
+        WriteDataTable(result, "Stored procedure parameters");
 
         return Task.CompletedTask;
     }

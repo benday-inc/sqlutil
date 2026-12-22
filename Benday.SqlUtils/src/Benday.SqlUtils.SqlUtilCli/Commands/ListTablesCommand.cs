@@ -5,6 +5,8 @@ namespace Benday.SqlUtils.ShovelCli.Commands;
 [Command(Name = "listtables",
     Description = "List all tables in a database",
     Category = "Schema")]
+[RowAction("Describe", Command = "describetable",
+    Arguments = ["schema={table_schema}", "table={table_name}"])]
 public class ListTablesCommand : DatabaseCommandBase
 {
     public ListTablesCommand(CommandExecutionInfo info, ITextOutputProvider outputProvider)
@@ -48,7 +50,7 @@ ORDER BY table_schema, table_name";
         }
 
         var result = util.RunQuery(query, queryArgs);
-        WriteDataTable(result);
+        WriteDataTable(result, "Tables");
 
         return Task.CompletedTask;
     }

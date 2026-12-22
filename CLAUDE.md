@@ -49,7 +49,7 @@ The solution has three projects:
    - `LogTruncateScriptGenerator` — Generates the log truncate/shrink script
 
 2. **`Benday.SqlUtils.SqlUtilCli`** — CLI executable. Key classes:
-   - `Program.cs` — Entry point using `Benday.CommandsFramework`'s `DefaultProgram`, which auto-discovers commands via `[Command]` attributes
+   - `Program.cs` — Entry point using `Benday.CommandsFramework`'s `DefaultProgram`, which auto-discovers commands via `[Command]` attributes. Sets `TuiHost` (from `Benday.CommandsFramework.Tui`) so `sqlutil tui` works
    - `DatabaseCommandBase` — Abstract base for all commands; handles connection resolution, argument management, and DataTable display
    - `Commands/` — 21 concrete command implementations
 
@@ -57,11 +57,14 @@ The solution has three projects:
 
 ## Command Framework Pattern
 
-Commands use the `Benday.CommandsFramework` library (v6):
+Commands use the `Benday.CommandsFramework` library (v6.1):
 - Decorate command classes with `[Command(Name = "commandname", ...)]`
 - Override `Task OnExecute(CancellationToken cancellationToken)` to implement logic
 - Arguments are declared with the fluent API in an override of `GetArguments()` (e.g., `args.AddString("server")`, `args.AddBoolean("flag")`)
 - `DatabaseCommandBase.CreateDatabaseUtility()` handles resolving the connection string from named connections or direct arguments
+- Tabular output goes through `WriteDataTable(dataTable, tableName)`, which builds a `CommandTable` and calls `WriteTable()`. Cells stay typed. A column's key is the SQL column name as returned with whitespace removed (`table_name`, `ParameterName`)
+- `[RowAction]` on a listing command says which command enter runs on a row in `sqlutil tui`, e.g. `Arguments = ["table={table_name}"]`. The first action runs with no confirmation, so it must be read-only. `connectionname`/`connectionstring` carry over on their own
+- `SqlUtilConsoleOutputProvider` draws tables on the console (two-space gutter, dashed underline); the TUI draws its own
 
 ## Connection String Storage
 
@@ -72,7 +75,7 @@ Named connections are stored by the framework's configuration manager in `~/sqlu
 1. Create a class in `Benday.SqlUtils.SqlUtilCli/Commands/` inheriting `DatabaseCommandBase`
 2. Add `[Command]` attribute with `Name`, `Description`, `Category`
 3. Declare arguments by overriding `GetArguments()`
-4. Override `Task OnExecute(CancellationToken)` (return `Task.CompletedTask` when the work is synchronous) — call `CreateDatabaseUtility()` for DB access, use `WriteDataTable()` to display results
+4. Override `Task OnExecute(CancellationToken)` (return `Task.CompletedTask` when the work is synchronous) — call `CreateDatabaseUtility()` for DB access, use `WriteDataTable(result, "Table name")` to display results
 
 ## CI/CD
 

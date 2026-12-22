@@ -50,7 +50,7 @@ public class ListDatabaseFilesCommand : DatabaseCommandBase
             }
         }
 
-        WriteDataTable(result);
+        WriteDataTable(result, "Database files");
 
         if (files.Count > 0)
         {

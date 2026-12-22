@@ -1,6 +1,6 @@
 using System.Data;
-using System.Text;
 using Benday.CommandsFramework;
+using Benday.CommandsFramework.DataFormatting;
 using Benday.SqlUtils.Api;
 
 namespace Benday.SqlUtils.ShovelCli;
@@ -104,7 +104,20 @@ public abstract class DatabaseCommandBase : Command
         }
     }
 
-    protected void WriteDataTable(DataTable? dataTable)
+    /// <summary>
+    /// Write the result of a query as a table.
+    /// </summary>
+    /// <remarks>
+    /// The cells keep the values the query returned (DBNull becomes null), so whatever is
+    /// showing the table can sort numbers and dates as what they are.
+    ///
+    /// A column's key is the SQL column name as returned, with any whitespace taken out:
+    /// 'table_name' stays 'table_name' and 'Parameter Name' becomes 'ParameterName'. That
+    /// is what a [RowAction] refers to, as in "table={table_name}".
+    /// </remarks>
+    /// <param name="dataTable">The rows</param>
+    /// <param name="tableName">What the table is, for something that shows it a title</param>
+    protected void WriteDataTable(DataTable? dataTable, string tableName = "Results")
     {
         if (dataTable == null || dataTable.Rows.Count == 0)
         {
@@ -112,53 +125,52 @@ public abstract class DatabaseCommandBase : Command
             return;
         }
 
-        var widths = new int[dataTable.Columns.Count];
-        for (int i = 0; i < dataTable.Columns.Count; i++)
-        {
-            widths[i] = dataTable.Columns[i].ColumnName.Length;
-        }
-
-        foreach (DataRow row in dataTable.Rows)
-        {
-            for (int i = 0; i < dataTable.Columns.Count; i++)
-            {
-                var val = row[i]?.ToString() ?? string.Empty;
-                if (val.Length > widths[i]) widths[i] = val.Length;
-            }
-        }
-
-        // Header
-        var sb = new StringBuilder();
-        for (int i = 0; i < dataTable.Columns.Count; i++)
-        {
-            if (i > 0) sb.Append("  ");
-            sb.Append(dataTable.Columns[i].ColumnName.PadRight(widths[i]));
-        }
-        WriteLine(sb.ToString());
-
-        // Separator
-        sb.Clear();
-        for (int i = 0; i < dataTable.Columns.Count; i++)
-        {
-            if (i > 0) sb.Append("  ");
-            sb.Append(new string('-', widths[i]));
-        }
-        WriteLine(sb.ToString());
-
-        // Rows
-        foreach (DataRow row in dataTable.Rows)
-        {
-            sb.Clear();
-            for (int i = 0; i < dataTable.Columns.Count; i++)
-            {
-                if (i > 0) sb.Append("  ");
-                var val = row[i]?.ToString() ?? string.Empty;
-                sb.Append(val.PadRight(widths[i]));
-            }
-            WriteLine(sb.ToString());
-        }
+        WriteTable(ToCommandTable(dataTable, tableName));
 
         WriteLine();
         WriteLine($"{dataTable.Rows.Count} row(s).");
+    }
+
+    public static CommandTable ToCommandTable(DataTable dataTable, string tableName)
+    {
+        var table = new CommandTable(tableName);
+
+        for (var index = 0; index < dataTable.Columns.Count; index++)
+        {
+            var name = dataTable.Columns[index].ColumnName;
+
+            table.AddColumn(name, GetUnusedColumnKey(table, name, index));
+        }
+
+        foreach (DataRow row in dataTable.Rows)
+        {
+            table.AddRow(row.ItemArray
+                .Select(x => x is DBNull ? null : x)
+                .ToArray());
+        }
+
+        return table;
+    }
+
+    private static string GetUnusedColumnKey(CommandTable table, string columnName, int index)
+    {
+        var key = string.Concat(columnName.Where(x => char.IsWhiteSpace(x) == false));
+
+        if (key.Length == 0)
+        {
+            key = $"Column{index + 1}";
+        }
+
+        // 'a b' and 'ab' in one result would otherwise ask for the same key
+        var candidate = key;
+        var suffix = 2;
+
+        while (table.TryGetColumn(candidate, out _))
+        {
+            candidate = $"{key}_{suffix}";
+            suffix++;
+        }
+
+        return candidate;
     }
 }

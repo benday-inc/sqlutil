@@ -12,22 +12,23 @@
     <PackageId>Benday.SqlUtil</PackageId>
     <Title>sqlutil: SQL Server utilities for the command line</Title>
     <Authors>Benjamin Day</Authors>
-    <Description>sqlutil: A collection of SQL Server database utilities for the command line. Supports schema introspection, database file sizes, table/column/proc search, data export to INSERT/MERGE scripts, transaction log truncate/shrink script generation, database comparison, connection management, and ad-hoc query execution. Works with SQL Server and Azure SQL.</Description>
+    <Description>sqlutil: A collection of SQL Server database utilities for the command line. Includes a terminal UI (sqlutil tui). Supports schema introspection, database file sizes, table/column/proc search, data export to INSERT/MERGE scripts, transaction log truncate/shrink script generation, database comparison, connection management, and ad-hoc query execution. Works with SQL Server and Azure SQL.</Description>
     <Copyright>Copyright 2026 Benjamin Day Consulting, Inc.</Copyright>
     <Company>Benjamin Day Consulting, Inc.</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <PackageProjectUrl>https://github.com/benday-inc/sqlutil</PackageProjectUrl>
     <RepositoryUrl>https://github.com/benday-inc/sqlutil</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>sql;sqlserver;mssql;azure-sql;cli;dotnet-tool;dba;database;schema;introspection;export;compare;transaction-log;shrink</PackageTags>
+    <PackageTags>sql;sqlserver;mssql;azure-sql;cli;dotnet-tool;dba;database;schema;introspection;export;compare;transaction-log;shrink;tui</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>bdc_mark_128_128.png</PackageIcon>
     <NeutralLanguage>en-US</NeutralLanguage>
-    <PackageReleaseNotes>v1.1.0 - Added listdatabasefiles (data and log file sizes for one or all databases) and generatetruncatescript (generates a script that truncates and shrinks overgrown transaction logs). Arguments are now written --name value; /name:value still works but is deprecated. Updated to Benday.CommandsFramework 6 and Microsoft.Data.SqlClient 8.
+    <PackageReleaseNotes>v1.2.0 - Added a terminal UI: run sqlutil tui to browse commands, fill them in as forms, and look through results as sortable, filterable tables. Enter on a row runs the next command for it: describetable from a table or column list, listdatabasefiles from listdatabases, testconnection from listconnections. describetable takes an optional --schema. Updated to Benday.CommandsFramework 6.1.
+v1.1.0 - Added listdatabasefiles (data and log file sizes for one or all databases) and generatetruncatescript (generates a script that truncates and shrinks overgrown transaction logs). Arguments are now written --name value; /name:value still works but is deprecated. Updated to Benday.CommandsFramework 6 and Microsoft.Data.SqlClient 8.
 Full history: https://github.com/benday-inc/sqlutil/releases</PackageReleaseNotes>
   </PropertyGroup>
 
@@ -41,7 +42,8 @@ Full history: https://github.com/benday-inc/sqlutil/releases</PackageReleaseNote
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Benday.CommandsFramework" Version="6.0.1" />
+    <PackageReference Include="Benday.CommandsFramework" Version="6.1.0" />
+    <PackageReference Include="Benday.CommandsFramework.Tui" Version="6.1.0" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
   </ItemGroup>
 

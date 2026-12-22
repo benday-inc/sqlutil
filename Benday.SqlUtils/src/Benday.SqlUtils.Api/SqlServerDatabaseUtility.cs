@@ -13,10 +13,12 @@ namespace Benday.SqlUtils.Api
 
         private const string _DescribeTableQuery = @"select 
 TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, CONVERT(bit, CASE IS_NULLABLE WHEN 'NO' THEN 0 WHEN 'YES' THEN 1 END) as IsNullable, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH,	ORDINAL_POSITION, COLUMN_DEFAULT,
-COLUMNPROPERTY(object_id(TABLE_NAME), COLUMN_NAME, 'IsIdentity') as IsIdentity, 
-IDENT_SEED(TABLE_NAME) as IdentitySeed, 
-IDENT_INCR(TABLE_NAME) as IdentityIncrement 
+COLUMNPROPERTY(object_id(QUOTENAME(TABLE_SCHEMA) + '.' + QUOTENAME(TABLE_NAME)), COLUMN_NAME, 'IsIdentity') as IsIdentity, 
+IDENT_SEED(QUOTENAME(TABLE_SCHEMA) + '.' + QUOTENAME(TABLE_NAME)) as IdentitySeed, 
+IDENT_INCR(QUOTENAME(TABLE_SCHEMA) + '.' + QUOTENAME(TABLE_NAME)) as IdentityIncrement 
 from INFORMATION_SCHEMA.COLUMNS where table_name = @TABLE_NAME";
+
+        private const string _SchemaFilter = " and TABLE_SCHEMA = @TABLE_SCHEMA";
 
         private const string _PrimaryKeyQuery = @"select kcu.TABLE_SCHEMA, kcu.CONSTRAINT_NAME, kcu.TABLE_NAME, kcu.COLUMN_NAME, kcu.ORDINAL_POSITION
 from INFORMATION_SCHEMA.key_column_usage kcu 
@@ -24,11 +26,19 @@ join
 INFORMATION_SCHEMA.table_constraints tc 
 on 
 tc.constraint_name=kcu.constraint_name
+and tc.constraint_schema=kcu.constraint_schema
 where 
 kcu.table_name=@TABLE_NAME
 and tc.constraint_type='primary key'";
 
-        public TableDescription DescribeTable(string tableName)
+        private const string _PrimaryKeySchemaFilter = " and kcu.TABLE_SCHEMA = @TABLE_SCHEMA";
+
+        /// <summary>
+        /// Describe the columns of a table.
+        /// </summary>
+        /// <param name="tableName">Table name</param>
+        /// <param name="schemaName">Schema the table is in, or null/empty for any schema.</param>
+        public TableDescription DescribeTable(string tableName, string schemaName = null)
         {
             AssertIsInitialized();
 
@@ -41,10 +51,23 @@ and tc.constraint_type='primary key'";
 
             args.Add("TABLE_NAME", tableName);
 
-            var descResult = RunQuery(_DescribeTableQuery, args);
+            var describeQuery = _DescribeTableQuery;
+            var primaryKeyQuery = _PrimaryKeyQuery;
+
+            if (string.IsNullOrWhiteSpace(schemaName) == false)
+            {
+                args.Add("TABLE_SCHEMA", schemaName.Trim());
+
+                describeQuery += _SchemaFilter;
+                primaryKeyQuery += _PrimaryKeySchemaFilter;
+            }
+
+            describeQuery += " order by TABLE_SCHEMA, ORDINAL_POSITION";
+
+            var descResult = RunQuery(describeQuery, args);
 
             string primaryKeyColumn = GetPrimaryKeyValue(
-                RunQuery(_PrimaryKeyQuery, args));
+                RunQuery(primaryKeyQuery, args));
 
             var returnValue = new TableDescription(descResult);
 

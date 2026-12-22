@@ -5,6 +5,7 @@ namespace Benday.SqlUtils.ShovelCli.Commands;
 [Command(Name = "listdatabases",
     Description = "List all databases on a SQL Server instance",
     Category = "Schema")]
+[RowAction("Files", Command = "listdatabasefiles", Arguments = ["database={name}"])]
 public class ListDatabasesCommand : DatabaseCommandBase
 {
     public ListDatabasesCommand(CommandExecutionInfo info, ITextOutputProvider outputProvider)
@@ -24,7 +25,7 @@ public class ListDatabasesCommand : DatabaseCommandBase
         var result = util.RunQuery(
             "SELECT name, database_id, create_date, state_desc FROM sys.databases ORDER BY name");
 
-        WriteDataTable(result);
+        WriteDataTable(result, "Databases");
 
         return Task.CompletedTask;
     }

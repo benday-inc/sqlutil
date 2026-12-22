@@ -40,7 +40,7 @@ public class RunQueryCommand : DatabaseCommandBase
         }
         else
         {
-            WriteDataTable(result);
+            WriteDataTable(result, "Query results");
         }
 
         return Task.CompletedTask;

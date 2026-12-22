@@ -42,7 +42,7 @@ where sc.[text] like @STORED_PROCEDURE_CODE
 order by specific_name";
 
         var result = util.RunQuery(query, queryArgs);
-        WriteDataTable(result);
+        WriteDataTable(result, "Stored procedures");
 
         return Task.CompletedTask;
     }
