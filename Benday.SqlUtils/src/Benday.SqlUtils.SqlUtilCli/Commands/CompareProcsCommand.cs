@@ -17,7 +17,7 @@ public class CompareProcsCommand : CompareDatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         ValidateTwoConnectionArguments();
 
@@ -34,5 +34,7 @@ public class CompareProcsCommand : CompareDatabaseCommandBase
 
         WriteLine();
         WriteDiffs(diffs);
+
+        return Task.CompletedTask;
     }
 }

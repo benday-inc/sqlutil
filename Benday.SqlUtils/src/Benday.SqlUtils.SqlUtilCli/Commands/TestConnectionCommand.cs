@@ -17,7 +17,7 @@ public class TestConnectionCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var util = CreateDatabaseUtility();
 
@@ -31,13 +31,14 @@ public class TestConnectionCommand : DatabaseCommandBase
             }
             else
             {
-                WriteLine("Connection failed: no result returned.");
-                Environment.ExitCode = 1;
+                throw new KnownException("Connection failed: no result returned.");
             }
         }
         catch (Exception ex)
         {
             throw new KnownException($"Connection failed: {ex.Message}");
         }
+
+        return Task.CompletedTask;
     }
 }

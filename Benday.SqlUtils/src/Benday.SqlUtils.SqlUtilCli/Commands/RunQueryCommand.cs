@@ -25,7 +25,7 @@ public class RunQueryCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var util = CreateDatabaseUtility();
         var query = Arguments.GetStringValue("query");
@@ -42,6 +42,8 @@ public class RunQueryCommand : DatabaseCommandBase
         {
             WriteDataTable(result);
         }
+
+        return Task.CompletedTask;
     }
 
     private void WriteCsv(System.Data.DataTable? dataTable, string path)

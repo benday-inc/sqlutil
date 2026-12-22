@@ -5,7 +5,7 @@ using Benday.SqlUtils.Api;
 
 namespace Benday.SqlUtils.ShovelCli;
 
-public abstract class DatabaseCommandBase : SynchronousCommand
+public abstract class DatabaseCommandBase : Command
 {
     protected const string ArgConnectionName = "connectionname";
     protected const string ArgConnectionString = "connectionstring";
@@ -58,8 +58,8 @@ public abstract class DatabaseCommandBase : SynchronousCommand
             if (!ExecutionInfo.Configuration.HasValue(defaultKey))
             {
                 throw new KnownException(
-                    $"You must provide either /{ArgConnectionName} or /{ArgConnectionString}, " +
-                    $"or set a default connection with 'sqlutil addconnection /default'.");
+                    $"You must provide either --{ArgConnectionName} or --{ArgConnectionString}, " +
+                    $"or set a default connection with 'sqlutil addconnection --default'.");
             }
         }
     }
@@ -81,7 +81,7 @@ public abstract class DatabaseCommandBase : SynchronousCommand
         {
             throw new KnownException(
                 $"No saved connection named '{connectionName}'. " +
-                $"Use 'sqlutil addconnection' to create one or pass /{ArgConnectionString} directly.");
+                $"Use 'sqlutil addconnection' to create one or pass --{ArgConnectionString} directly.");
         }
 
         return ExecutionInfo.Configuration.GetValue(configKey);
@@ -94,6 +94,14 @@ public abstract class DatabaseCommandBase : SynchronousCommand
         var util = new SqlServerDatabaseUtility();
         util.Initialize(connString);
         return util;
+    }
+
+    protected void WriteUnreachableDatabases(List<string> databaseNames)
+    {
+        foreach (var name in databaseNames)
+        {
+            WriteError($"warning: could not read the files of database '{name}'. It was left out.");
+        }
     }
 
     protected void WriteDataTable(DataTable? dataTable)

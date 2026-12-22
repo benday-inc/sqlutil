@@ -22,13 +22,13 @@ YouTube: https://www.youtube.com/@_benday
 <dd>Commands for saving, listing, testing, and removing named database connections</dd>
 
 <dt>Schema Introspection</dt>
-<dd>Commands for listing databases, tables, and describing table columns</dd>
+<dd>Commands for listing databases, database file sizes, tables, and describing table columns</dd>
 
 <dt>Search</dt>
 <dd>Commands for searching tables, columns, column data, stored procedures, proc parameters, and proc source code by name or value pattern</dd>
 
 <dt>Query & Export</dt>
-<dd>Run ad-hoc SQL queries and export data as INSERT, INSERT with IDENTITY, or MERGE scripts</dd>
+<dd>Run ad-hoc SQL queries, export data as INSERT, INSERT with IDENTITY, or MERGE scripts, and generate a script that truncates and shrinks overgrown transaction logs</dd>
 
 <dt>Database Comparison</dt>
 <dd>Compare full schemas or specific objects (tables, views, stored procedures, functions) between two databases</dd>
@@ -51,17 +51,19 @@ Everything starts with a connection. After you've installed sqlutil, run `sqluti
 Connections are named and you can have as many as you'd like.
 
 ### Set a Default Connection
-There's one default connection. If you only work with one database, run `sqlutil addconnection /server:{server} /database:{database} /default:true` and that will set your default connection. Once set, all commands will use it automatically without needing `/connectionname`.
+There's one default connection. If you only work with one database, run `sqlutil addconnection --server {server} --database {database} --default` and that will set your default connection. Once set, all commands will use it automatically without needing `--connectionname`.
 
 ### Additional Named Connections
-To add additional named connections, run `sqlutil addconnection /name:{name} /server:{server} /database:{database}`.
+To add additional named connections, run `sqlutil addconnection --name {name} --server {server} --database {database}`.
 
 ### Running Commands
 Once you've set a default connection, you can run any sqlutil command without having to specify any additional connection info.
 
-If you want to run a command against a connection that is NOT your default, supply `/connectionname:{name}`.
+If you want to run a command against a connection that is NOT your default, supply `--connectionname {name}`.
 
-You can also skip saved connections entirely and supply `/connectionstring:{connectionstring}` on any command.
+You can also skip saved connections entirely and supply `--connectionstring {connectionstring}` on any command.
+
+Arguments are written `--name value`. The older `/name:value` form still works but is deprecated and prints a warning.
 
 ### Managing Connections
 To add or update a connection use `sqlutil addconnection`. To list connections use `sqlutil listconnections`. To delete a connection use `sqlutil removeconnection`.
@@ -77,6 +79,7 @@ To add or update a connection use `sqlutil addconnection`. To list connections u
 | Connection Management | [removeconnection](#removeconnection) | Remove a saved database connection |
 | Connection Management | [testconnection](#testconnection) | Test connectivity to a database |
 | Schema Introspection | [listdatabases](#listdatabases) | List all databases on a SQL Server instance |
+| Schema Introspection | [listdatabasefiles](#listdatabasefiles) | List the data and log files and their sizes for one or all databases |
 | Schema Introspection | [listtables](#listtables) | List all tables in a database |
 | Schema Introspection | [describetable](#describetable) | Show columns and types for a specific table |
 | Search | [searchtables](#searchtables) | Search for tables by name pattern |
@@ -87,6 +90,7 @@ To add or update a connection use `sqlutil addconnection`. To list connections u
 | Search | [searchprocparams](#searchprocparams) | Search for stored procedure parameters by name pattern |
 | Query & Export | [runquery](#runquery) | Run a SQL query and display the results |
 | Query & Export | [exportdata](#exportdata) | Export query results as INSERT or MERGE SQL statements |
+| Query & Export | [generatetruncatescript](#generatetruncatescript) | Generate a SQL script that truncates and shrinks overgrown transaction log files |
 | Database Comparison | [comparedb](#comparedb) | Full schema comparison between two databases |
 | Database Comparison | [comparetables](#comparetables) | Compare table and view schemas between two databases |
 | Database Comparison | [compareprocs](#compareprocs) | Compare stored procedure and function definitions between two databases |
@@ -136,6 +140,19 @@ To add or update a connection use `sqlutil addconnection`. To list connections u
 | --- | --- | --- | --- |
 | connectionname | Optional | String | Name of a saved connection |
 | connectionstring | Optional | String | SQL Server connection string |
+
+## <a name="listdatabasefiles"></a> listdatabasefiles
+**List the data and log files and their sizes for one or all databases.**
+
+Shows each file's size, max size and growth setting, along with the database's recovery model and what, if anything, is keeping its log from being reused. Ends with a total split into data and log.
+
+On Azure SQL Database, where a connection only sees the files of its own database, sqlutil connects to each database on the server in turn. Any it cannot open are named in a warning and left out.
+### Arguments
+| Argument | Is Optional | Data Type | Description |
+| --- | --- | --- | --- |
+| connectionname | Optional | String | Name of a saved connection |
+| connectionstring | Optional | String | SQL Server connection string |
+| database | Optional | String | Database to list files for (default: all databases on the server) |
 
 ## <a name="listtables"></a> listtables
 **List all tables in a database.**
@@ -238,6 +255,25 @@ To add or update a connection use `sqlutil addconnection`. To list connections u
 | connectionstring | Optional | String | SQL Server connection string |
 | query | Required | String | SELECT query to export data from |
 | scripttype | Required | String | Script type: `insert`, `identityinsert`, or `mergeinto` |
+| filename | Optional | String | Output file path (default: stdout) |
+
+## <a name="generatetruncatescript"></a> generatetruncatescript
+**Generate a SQL script that truncates and shrinks overgrown transaction log files.**
+
+The script is written to stdout or a file. It is never run for you — review it first.
+
+For each database with a log file larger than the target size, the script issues a `CHECKPOINT` and a `DBCC SHRINKFILE` on the log. Data files are left alone. A database in the `FULL` or `BULK_LOGGED` recovery model only truncates its log on a log backup, so the script puts a `BACKUP LOG` ahead of the shrink: a real one if you supply `--backuppath`, otherwise a commented-out one for you to fill in. System databases, offline databases and read-only databases are skipped.
+
+Azure SQL Database and Managed Instance take their own log backups, so no `BACKUP LOG` is written for them. Azure SQL Database also cannot switch databases with `USE`, so each batch has to be run while connected to its database.
+### Arguments
+| Argument | Is Optional | Data Type | Description |
+| --- | --- | --- | --- |
+| connectionname | Optional | String | Name of a saved connection |
+| connectionstring | Optional | String | SQL Server connection string |
+| database | Optional | String | Database to generate the script for (default: all user databases on the server) |
+| targetsizemb | Optional | Int32 | Size in MB to shrink each log file to (default: 64). Log files at or below this size are skipped. |
+| backuppath | Optional | String | Directory on the SQL Server for log backups of databases in the `FULL` or `BULK_LOGGED` recovery model |
+| includesystem | Optional | Boolean | Include `master`, `model`, `msdb` and `tempdb` |
 | filename | Optional | String | Output file path (default: stdout) |
 
 # Database Comparison

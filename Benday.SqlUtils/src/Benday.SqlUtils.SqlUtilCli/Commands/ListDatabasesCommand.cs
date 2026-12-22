@@ -17,7 +17,7 @@ public class ListDatabasesCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var util = CreateDatabaseUtility();
 
@@ -25,5 +25,7 @@ public class ListDatabasesCommand : DatabaseCommandBase
             "SELECT name, database_id, create_date, state_desc FROM sys.databases ORDER BY name");
 
         WriteDataTable(result);
+
+        return Task.CompletedTask;
     }
 }

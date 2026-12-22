@@ -5,7 +5,7 @@ namespace Benday.SqlUtils.ShovelCli.Commands;
 [Command(Name = "listconnections",
     Description = "List all saved database connections",
     Category = "Connections")]
-public class ListConnectionsCommand : SynchronousCommand
+public class ListConnectionsCommand : Command
 {
     public ListConnectionsCommand(CommandExecutionInfo info, ITextOutputProvider outputProvider)
         : base(info, outputProvider) { }
@@ -15,7 +15,7 @@ public class ListConnectionsCommand : SynchronousCommand
         return new ArgumentCollection();
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var allValues = ExecutionInfo.Configuration.GetValues();
         var connections = allValues
@@ -25,7 +25,7 @@ public class ListConnectionsCommand : SynchronousCommand
         if (connections.Count == 0)
         {
             WriteLine("No saved connections. Use 'shovel add-connection' to add one.");
-            return;
+            return Task.CompletedTask;
         }
 
         var maxNameLen = connections.Max(c =>
@@ -43,5 +43,7 @@ public class ListConnectionsCommand : SynchronousCommand
 
         WriteLine();
         WriteLine($"{connections.Count} connection(s).");
+
+        return Task.CompletedTask;
     }
 }

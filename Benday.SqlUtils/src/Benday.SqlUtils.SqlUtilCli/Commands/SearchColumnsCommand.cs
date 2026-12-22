@@ -26,14 +26,14 @@ public class SearchColumnsCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var hasSearch = Arguments.HasValue("search");
         var hasDataType = Arguments.HasValue("datatype");
 
         if (!hasSearch && !hasDataType)
         {
-            throw new KnownException("You must provide /search and/or /datatype.");
+            throw new KnownException("You must provide --search and/or --datatype.");
         }
 
         var util = CreateDatabaseUtility();
@@ -69,5 +69,7 @@ ORDER BY COLUMN_NAME, TABLE_NAME";
 
         var result = util.RunQuery(query, queryArgs);
         WriteDataTable(result);
+
+        return Task.CompletedTask;
     }
 }

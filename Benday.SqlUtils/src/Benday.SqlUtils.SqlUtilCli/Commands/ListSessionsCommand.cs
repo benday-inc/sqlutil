@@ -17,10 +17,12 @@ public class ListSessionsCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var util = CreateDatabaseUtility();
         var result = util.RunQuery("exec sp_who2");
         WriteDataTable(result);
+
+        return Task.CompletedTask;
     }
 }

@@ -33,9 +33,9 @@ public abstract class CompareDatabaseCommandBase : DatabaseCommandBase
     protected void ValidateTwoConnectionArguments()
     {
         if (!Arguments.HasValue(ArgConnectionName1) && !Arguments.HasValue(ArgConnectionString1))
-            throw new KnownException($"You must provide /{ArgConnectionName1} or /{ArgConnectionString1}.");
+            throw new KnownException($"You must provide --{ArgConnectionName1} or --{ArgConnectionString1}.");
         if (!Arguments.HasValue(ArgConnectionName2) && !Arguments.HasValue(ArgConnectionString2))
-            throw new KnownException($"You must provide /{ArgConnectionName2} or /{ArgConnectionString2}.");
+            throw new KnownException($"You must provide --{ArgConnectionName2} or --{ArgConnectionString2}.");
     }
 
     private string ResolveConnectionString(string nameArg, string stringArg)

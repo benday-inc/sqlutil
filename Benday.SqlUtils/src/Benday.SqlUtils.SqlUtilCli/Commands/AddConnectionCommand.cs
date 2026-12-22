@@ -6,7 +6,7 @@ namespace Benday.SqlUtils.ShovelCli.Commands;
 [Command(Name = "addconnection",
     Description = "Add or update a saved database connection",
     Category = "Connections")]
-public class AddConnectionCommand : SynchronousCommand
+public class AddConnectionCommand : Command
 {
     public AddConnectionCommand(CommandExecutionInfo info, ITextOutputProvider outputProvider)
         : base(info, outputProvider) { }
@@ -53,7 +53,7 @@ public class AddConnectionCommand : SynchronousCommand
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var name = Arguments.GetStringValue("name");
         var connStr = BuildConnectionString();
@@ -69,6 +69,8 @@ public class AddConnectionCommand : SynchronousCommand
             ExecutionInfo.Configuration.SetValue(defaultKey, connStr);
             WriteLine($"Connection '{name}' set as default.");
         }
+
+        return Task.CompletedTask;
     }
 
     private string BuildConnectionString()
@@ -79,14 +81,14 @@ public class AddConnectionCommand : SynchronousCommand
         }
 
         if (!Arguments.HasValue("server"))
-            throw new KnownException("You must provide either /connectionstring or /server (plus /database and auth options).");
+            throw new KnownException("You must provide either --connectionstring or --server (plus --database and auth options).");
         if (!Arguments.HasValue("database"))
-            throw new KnownException("You must provide /database when building a connection string from individual fields.");
+            throw new KnownException("You must provide --database when building a connection string from individual fields.");
 
         var useIntegrated = Arguments.HasValue("integratedsecurity") && Arguments.GetBooleanValue("integratedsecurity");
 
         if (!useIntegrated && (!Arguments.HasValue("username") || !Arguments.HasValue("password")))
-            throw new KnownException("You must provide /username and /password, or use /integratedsecurity.");
+            throw new KnownException("You must provide --username and --password, or use --integratedsecurity.");
 
         var conn = new DatabaseConnectionString
         {

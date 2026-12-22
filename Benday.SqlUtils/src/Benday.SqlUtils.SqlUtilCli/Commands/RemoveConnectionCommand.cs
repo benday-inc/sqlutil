@@ -5,7 +5,7 @@ namespace Benday.SqlUtils.ShovelCli.Commands;
 [Command(Name = "removeconnection",
     Description = "Remove a saved database connection",
     Category = "Connections")]
-public class RemoveConnectionCommand : SynchronousCommand
+public class RemoveConnectionCommand : Command
 {
     public RemoveConnectionCommand(CommandExecutionInfo info, ITextOutputProvider outputProvider)
         : base(info, outputProvider) { }
@@ -21,7 +21,7 @@ public class RemoveConnectionCommand : SynchronousCommand
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var name = Arguments.GetStringValue("name");
         var configKey = $"{DatabaseCommandBase.ConnectionConfigPrefix}{name}";
@@ -33,5 +33,7 @@ public class RemoveConnectionCommand : SynchronousCommand
 
         ExecutionInfo.Configuration.RemoveValue(configKey);
         WriteLine($"Connection '{name}' removed.");
+
+        return Task.CompletedTask;
     }
 }

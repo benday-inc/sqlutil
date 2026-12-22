@@ -29,7 +29,7 @@ public class ExportDataCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var util = CreateDatabaseUtility();
         var query = Arguments.GetStringValue("query");
@@ -49,7 +49,7 @@ public class ExportDataCommand : DatabaseCommandBase
         if (string.IsNullOrWhiteSpace(result))
         {
             WriteLine("No data returned from query.");
-            return;
+            return Task.CompletedTask;
         }
 
         if (Arguments.HasValue("filename"))
@@ -63,5 +63,7 @@ public class ExportDataCommand : DatabaseCommandBase
         {
             WriteLine(result);
         }
+
+        return Task.CompletedTask;
     }
 }

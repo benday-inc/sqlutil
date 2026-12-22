@@ -22,7 +22,7 @@ public class ListTablesCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var util = CreateDatabaseUtility();
 
@@ -49,5 +49,7 @@ ORDER BY table_schema, table_name";
 
         var result = util.RunQuery(query, queryArgs);
         WriteDataTable(result);
+
+        return Task.CompletedTask;
     }
 }

@@ -88,6 +88,92 @@ and tc.constraint_type='primary key'";
             _IsInitialized = true;
         }
 
+        /// <summary>
+        /// List data and log files with their sizes.
+        /// </summary>
+        /// <param name="databaseName">Database to list files for, or null/empty for every
+        /// database on the instance.</param>
+        /// <param name="unreachableDatabases">Receives the names of databases whose files
+        /// could not be read. Only Azure SQL Database, where each database has to be
+        /// connected to separately, can produce any.</param>
+        public DataTable GetDatabaseFiles(
+            string databaseName = null, ICollection<string> unreachableDatabases = null)
+        {
+            AssertIsInitialized();
+
+            var hasDatabaseName = string.IsNullOrWhiteSpace(databaseName) == false;
+
+            try
+            {
+                if (hasDatabaseName == false)
+                {
+                    return RunQuery(DatabaseFileQueries.AllDatabases);
+                }
+
+                var args = new Dictionary<string, string>();
+
+                args.Add(DatabaseFileQueries.ParameterDatabaseName, databaseName.Trim());
+
+                return RunQuery(DatabaseFileQueries.SingleDatabase, args);
+            }
+            catch (SqlException ex) when (ex.Number == DatabaseFileQueries.InvalidObjectNameErrorNumber)
+            {
+                return GetDatabaseFilesOneDatabaseAtATime(
+                    hasDatabaseName ? databaseName.Trim() : null, unreachableDatabases);
+            }
+        }
+
+        /// <summary>
+        /// Azure SQL Database has no sys.master_files, and a connection only sees the
+        /// files of the database it is connected to. So connect to each one in turn.
+        /// </summary>
+        private DataTable GetDatabaseFilesOneDatabaseAtATime(
+            string databaseName, ICollection<string> unreachableDatabases)
+        {
+            var names = RunQuery(DatabaseFileQueries.OnlineDatabaseNames).Rows
+                .Cast<DataRow>()
+                .Select(x => x[0].ToString())
+                .Where(x => databaseName == null ||
+                    string.Equals(x, databaseName, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            DataTable returnValue = null;
+
+            foreach (var name in names)
+            {
+                var builder = new SqlConnectionStringBuilder(_ConnectionString);
+
+                builder.InitialCatalog = name;
+
+                var utility = new SqlServerDatabaseUtility();
+
+                utility.Initialize(builder.ConnectionString);
+
+                DataTable files;
+
+                try
+                {
+                    files = utility.RunQuery(DatabaseFileQueries.CurrentDatabase);
+                }
+                catch (SqlException)
+                {
+                    unreachableDatabases?.Add(name);
+                    continue;
+                }
+
+                if (returnValue == null)
+                {
+                    returnValue = files;
+                }
+                else
+                {
+                    returnValue.Merge(files);
+                }
+            }
+
+            return returnValue;
+        }
+
         public DataTable RunQuery(string query, Dictionary<string, string> args = null)
         {
             DataSet results = new DataSet();

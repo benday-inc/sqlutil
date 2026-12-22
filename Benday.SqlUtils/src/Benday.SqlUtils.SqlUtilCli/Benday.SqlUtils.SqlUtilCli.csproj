@@ -15,9 +15,9 @@
     <Copyright>Copyright 2026 Benjamin Day Consulting, Inc.</Copyright>
     <Company>Benjamin Day Consulting, Inc.</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>1.0.2</Version>
-    <AssemblyVersion>1.0.2.0</AssemblyVersion>
-    <FileVersion>1.0.1.0</FileVersion>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <PackageProjectUrl>https://github.com/benday-inc/sqlutil</PackageProjectUrl>
     <RepositoryUrl>https://github.com/benday-inc/sqlutil</RepositoryUrl>
@@ -36,8 +36,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Benday.CommandsFramework" Version="4.14.0" />
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.4" />
+    <PackageReference Include="Benday.CommandsFramework" Version="6.0.1" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
   </ItemGroup>
 
 </Project>

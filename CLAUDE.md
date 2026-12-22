@@ -45,32 +45,34 @@ The solution has three projects:
    - `SqlServerDatabaseUtility` — Core SQL Server query execution
    - `DatabaseConnectionString` — Connection string parsing/building
    - `SqlDataExporter` — Exports query results as INSERT/MERGE scripts
+   - `DatabaseFileQueries` / `DatabaseFileInfo` — Data and log file sizes per database
+   - `LogTruncateScriptGenerator` — Generates the log truncate/shrink script
 
 2. **`Benday.SqlUtils.SqlUtilCli`** — CLI executable. Key classes:
    - `Program.cs` — Entry point using `Benday.CommandsFramework`'s `DefaultProgram`, which auto-discovers commands via `[Command]` attributes
    - `DatabaseCommandBase` — Abstract base for all commands; handles connection resolution, argument management, and DataTable display
-   - `Commands/` — 19 concrete command implementations
+   - `Commands/` — 21 concrete command implementations
 
 3. **`Benday.SqlUtils.UnitTests`** — MSTest unit tests
 
 ## Command Framework Pattern
 
-Commands use the `Benday.CommandsFramework` library:
+Commands use the `Benday.CommandsFramework` library (v6):
 - Decorate command classes with `[Command(Name = "commandname", ...)]`
-- Override `OnExecute()` to implement logic
-- Arguments are declared with fluent API in the command constructor (e.g., `Arguments.AddString("server")`, `Arguments.AddBoolean("flag")`)
+- Override `Task OnExecute(CancellationToken cancellationToken)` to implement logic
+- Arguments are declared with the fluent API in an override of `GetArguments()` (e.g., `args.AddString("server")`, `args.AddBoolean("flag")`)
 - `DatabaseCommandBase.CreateDatabaseUtility()` handles resolving the connection string from named connections or direct arguments
 
 ## Connection String Storage
 
-Named connections are stored in `appsettings.json` under key `connection:{name}`. The default connection uses key `connection:default`. At runtime, commands accept either `/connectionname <name>` (looks up saved connection) or direct `/server`, `/database`, `/username`, `/password` arguments.
+Named connections are stored in `appsettings.json` under key `connection:{name}`. The default connection uses key `connection:default`. At runtime, commands accept either `--connectionname <name>` (looks up a saved connection) or `--connectionstring <connection string>`.
 
 ## Adding a New Command
 
 1. Create a class in `Benday.SqlUtils.SqlUtilCli/Commands/` inheriting `DatabaseCommandBase`
-2. Add `[Command]` attribute with `Name`, `Description`, `IsAsync = false` etc.
-3. Declare arguments in the constructor
-4. Override `OnExecute()` — call `CreateDatabaseUtility()` for DB access, use `WriteDataTable()` to display results
+2. Add `[Command]` attribute with `Name`, `Description`, `Category`
+3. Declare arguments by overriding `GetArguments()`
+4. Override `Task OnExecute(CancellationToken)` (return `Task.CompletedTask` when the work is synchronous) — call `CreateDatabaseUtility()` for DB access, use `WriteDataTable()` to display results
 
 ## CI/CD
 

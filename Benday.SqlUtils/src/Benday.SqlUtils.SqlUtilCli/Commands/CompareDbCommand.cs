@@ -17,7 +17,7 @@ public class CompareDbCommand : CompareDatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         ValidateTwoConnectionArguments();
 
@@ -45,5 +45,7 @@ public class CompareDbCommand : CompareDatabaseCommandBase
 
         WriteLine();
         WriteDiffs(diffs);
+
+        return Task.CompletedTask;
     }
 }

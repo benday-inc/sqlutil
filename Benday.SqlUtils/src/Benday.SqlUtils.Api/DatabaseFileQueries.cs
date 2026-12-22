@@ -1,0 +1,87 @@
+namespace Benday.SqlUtils.Api
+{
+    /// <summary>
+    /// Queries that list the data and log files of databases along with their sizes.
+    /// </summary>
+    public static class DatabaseFileQueries
+    {
+        public const string ColumnDatabaseName = "database_name";
+        public const string ColumnFileName = "file_name";
+        public const string ColumnFileType = "file_type";
+        public const string ColumnSizeInMegabytes = "size_mb";
+        public const string ColumnMaxSize = "max_size";
+        public const string ColumnGrowth = "growth";
+        public const string ColumnRecoveryModel = "recovery_model";
+        public const string ColumnLogReuseWait = "log_reuse_wait";
+        public const string ColumnState = "state";
+        public const string ColumnIsReadOnly = "is_read_only";
+        public const string ColumnPhysicalName = "physical_name";
+        public const string ColumnEngineEdition = "engine_edition";
+
+        public const string ParameterDatabaseName = "DATABASE_NAME";
+
+        /// <summary>
+        /// SQL Server error number for 'Invalid object name'. Azure SQL Database
+        /// raises it for sys.master_files.
+        /// </summary>
+        public const int InvalidObjectNameErrorNumber = 208;
+
+        // size, max_size and growth are stored as a count of 8 KB pages
+        private const string _Columns = @"
+    f.name AS file_name,
+    f.type_desc AS file_type,
+    CAST(f.size * 8.0 / 1024 AS decimal(18, 2)) AS size_mb,
+    CASE
+        WHEN f.max_size = -1 THEN 'unlimited'
+        WHEN f.max_size = 0 THEN 'no growth'
+        ELSE CAST(CAST(f.max_size * 8.0 / 1024 AS decimal(18, 2)) AS varchar(30)) + ' MB'
+    END AS max_size,
+    CASE
+        WHEN f.growth = 0 THEN 'none'
+        WHEN f.is_percent_growth = 1 THEN CAST(f.growth AS varchar(10)) + '%'
+        ELSE CAST(CAST(f.growth * 8.0 / 1024 AS decimal(18, 2)) AS varchar(30)) + ' MB'
+    END AS growth,
+    d.recovery_model_desc AS recovery_model,
+    d.log_reuse_wait_desc AS log_reuse_wait,
+    d.state_desc AS state,
+    CAST(d.is_read_only AS int) AS is_read_only,
+    f.physical_name,
+    CAST(SERVERPROPERTY('EngineEdition') AS int) AS engine_edition";
+
+        /// <summary>
+        /// Files for every database on the instance.
+        /// </summary>
+        public const string AllDatabases = @"SELECT
+    d.name AS database_name," + _Columns + @"
+FROM sys.master_files f
+JOIN sys.databases d ON d.database_id = f.database_id
+ORDER BY d.name, f.type, f.file_id";
+
+        /// <summary>
+        /// Files for the database named by the @DATABASE_NAME parameter.
+        /// </summary>
+        public const string SingleDatabase = @"SELECT
+    d.name AS database_name," + _Columns + @"
+FROM sys.master_files f
+JOIN sys.databases d ON d.database_id = f.database_id
+WHERE d.name = @DATABASE_NAME
+ORDER BY d.name, f.type, f.file_id";
+
+        /// <summary>
+        /// Files for the database the connection is using. This is the fallback for
+        /// Azure SQL Database, which does not have sys.master_files. The join is on
+        /// name because DB_ID() does not match sys.databases.database_id there.
+        /// </summary>
+        public const string CurrentDatabase = @"SELECT
+    d.name AS database_name," + _Columns + @"
+FROM sys.database_files f
+JOIN sys.databases d ON d.name = DB_NAME()
+ORDER BY f.type, f.file_id";
+
+        /// <summary>
+        /// Names of the online databases the connection can see.
+        /// </summary>
+        public const string OnlineDatabaseNames =
+            "SELECT name FROM sys.databases WHERE state_desc = 'ONLINE' ORDER BY name";
+    }
+}

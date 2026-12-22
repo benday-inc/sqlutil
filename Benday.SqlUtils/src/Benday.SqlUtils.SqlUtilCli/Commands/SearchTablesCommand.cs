@@ -23,7 +23,7 @@ public class SearchTablesCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var util = CreateDatabaseUtility();
         var search = Arguments.GetStringValue("search");
@@ -40,5 +40,7 @@ order by table_name";
 
         var result = util.RunQuery(query, queryArgs);
         WriteDataTable(result);
+
+        return Task.CompletedTask;
     }
 }

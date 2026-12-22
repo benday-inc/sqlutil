@@ -30,7 +30,7 @@ public class SearchColumnDataCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         ValidateConnectionArguments();
         var connString = GetConnectionString();
@@ -71,7 +71,7 @@ public class SearchColumnDataCommand : DatabaseCommandBase
         if (textColumns == null || textColumns.Rows.Count == 0)
         {
             WriteLine("No matching text columns found.");
-            return;
+            return Task.CompletedTask;
         }
 
         WriteLine($"Searching {textColumns.Rows.Count} column(s)...");
@@ -117,6 +117,8 @@ public class SearchColumnDataCommand : DatabaseCommandBase
         {
             WriteLine($"Found matches in {foundCount} column(s).");
         }
+
+        return Task.CompletedTask;
     }
 
     private static string GetTextColumnQueryForAllTextColumns() =>

@@ -22,7 +22,7 @@ public class DescribeTableCommand : DatabaseCommandBase
         return args;
     }
 
-    protected override void OnExecute()
+    protected override Task OnExecute(CancellationToken cancellationToken)
     {
         var util = CreateDatabaseUtility();
         var tableName = Arguments.GetStringValue("table");
@@ -32,7 +32,7 @@ public class DescribeTableCommand : DatabaseCommandBase
         if (description.Columns.Count == 0)
         {
             WriteLine($"Table '{tableName}' not found or has no columns.");
-            return;
+            return Task.CompletedTask;
         }
 
         if (!string.IsNullOrEmpty(description.PrimaryKeyColumnName))
@@ -56,5 +56,7 @@ public class DescribeTableCommand : DatabaseCommandBase
 
         WriteLine();
         WriteLine($"{description.Columns.Count} column(s).");
+
+        return Task.CompletedTask;
     }
 }
