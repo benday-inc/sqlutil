@@ -187,6 +187,110 @@ and tc.constraint_type='primary key'";
         }
 
         /// <summary>
+        /// The same server and credentials, connected to another database.
+        /// </summary>
+        public SqlServerDatabaseUtility ForDatabase(string databaseName)
+        {
+            AssertIsInitialized();
+
+            var builder = new SqlConnectionStringBuilder(_ConnectionString);
+
+            builder.InitialCatalog = databaseName;
+
+            var returnValue = new SqlServerDatabaseUtility();
+
+            returnValue.Initialize(builder.ConnectionString);
+
+            return returnValue;
+        }
+
+        /// <summary>
+        /// Where the log in use sits in one log file of the database this utility is
+        /// connected to, or null where the server will not say (before SQL Server 2016 SP2,
+        /// or without VIEW DATABASE STATE).
+        /// </summary>
+        public LogLayout GetLogLayout(string logicalFileName)
+        {
+            AssertIsInitialized();
+
+            try
+            {
+                var fileIds = RunQuery(DatabaseFileQueries.FileId,
+                    new Dictionary<string, string> { { "FILE_NAME", logicalFileName } });
+
+                if (fileIds == null || fileIds.Rows.Count == 0)
+                {
+                    return null;
+                }
+
+                var result = RunQuery(DatabaseFileQueries.LogLayout,
+                    new Dictionary<string, string> { { "FILE_ID", fileIds.Rows[0][0].ToString() } });
+
+                if (result == null || result.Rows.Count == 0)
+                {
+                    return null;
+                }
+
+                var row = result.Rows[0];
+                var culture = System.Globalization.CultureInfo.InvariantCulture;
+
+                var returnValue = new LogLayout
+                {
+                    VirtualLogFileCount = Convert.ToInt32(row[0], culture),
+                    ActiveVirtualLogFileCount = row.IsNull(1) ? 0 : Convert.ToInt32(row[1], culture),
+                    LastActiveEndInMegabytes = Convert.ToDecimal(row[2], culture)
+                };
+
+                return returnValue.VirtualLogFileCount == 0 ? null : returnValue;
+            }
+            catch (SqlException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Runs statements one at a time on one connection, with no time limit, since a
+        /// log backup or a shrink can take a long while. Messages the server prints go
+        /// to <paramref name="onMessage"/>.
+        /// </summary>
+        public void ExecuteStatements(
+            IEnumerable<string> statements, Action<string> onStatement = null, Action<string> onMessage = null)
+        {
+            AssertIsInitialized();
+
+            using (var connection = new SqlConnection(_ConnectionString))
+            {
+                if (onMessage != null)
+                {
+                    connection.InfoMessage += (sender, e) => onMessage(e.Message);
+                }
+
+                connection.Open();
+
+                foreach (var statement in statements)
+                {
+                    onStatement?.Invoke(statement);
+
+                    using (var command = new SqlCommand(statement, connection))
+                    {
+                        command.CommandTimeout = 0;
+
+                        // DBCC SHRINKFILE returns a result set, which is read and dropped
+                        using (var reader = command.ExecuteReader())
+                        {
+                            do
+                            {
+                                while (reader.Read()) { }
+                            }
+                            while (reader.NextResult());
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// Size and free space of every volume that holds a database file, or null where
         /// the server does not expose it (Azure SQL Database).
         /// </summary>

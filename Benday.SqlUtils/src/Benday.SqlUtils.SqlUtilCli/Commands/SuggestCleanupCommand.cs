@@ -9,6 +9,8 @@ namespace Benday.SqlUtils.ShovelCli.Commands;
 [Command(Name = "suggestcleanup",
     Description = "Show how full the disks are, which transaction logs are using the space, and what to do about each. Changes nothing.",
     Category = "Schema")]
+[RowAction("Check shrink", Command = "cleanuplog",
+    Arguments = ["database={database_name}", "whatif=true"], Table = LogFilesTableName)]
 [RowAction("Truncate script", Command = "generatetruncatescript",
     Arguments = ["database={database_name}"], Table = LogFilesTableName)]
 public class SuggestCleanupCommand : DatabaseCommandBase
@@ -238,6 +240,9 @@ public class SuggestCleanupCommand : DatabaseCommandBase
         {
             WriteLine("Generate the script (it is not run for you):");
             WriteLine($"  {command}");
+            WriteLine();
+            WriteLine("Or check one log and shrink it from here:");
+            WriteLine($"  sqlutil cleanuplog{GetConnectionArgumentsForDisplay()} --database <name> --targetsizemb {minimumSize} --whatif");
 
             return;
         }
@@ -254,5 +259,8 @@ public class SuggestCleanupCommand : DatabaseCommandBase
         WriteLine();
         WriteLine("The logs will grow back unless log backups are scheduled or the databases");
         WriteLine("stay in SIMPLE (--keepsimple).");
+        WriteLine();
+        WriteLine("Or check one log and shrink it from here:");
+        WriteLine($"    sqlutil cleanuplog{GetConnectionArgumentsForDisplay()} --database <name> --targetsizemb {minimumSize} --whatif");
     }
 }

@@ -93,6 +93,10 @@ sqlutil listdatabasefiles --type log --drive E
 sqlutil suggestcleanup
 sqlutil suggestcleanup --drive E
 
+# can this log be shrunk, and what would it take? then do it
+sqlutil cleanuplog --database Sales --whatif
+sqlutil cleanuplog --database Sales --backuppath D:\Backups --compressbackup
+
 # find things
 sqlutil searchtables --search customer
 sqlutil searchcolumns --search email --datatype varchar
@@ -122,7 +126,8 @@ Where a command lists things, the result opens as a table you can move through, 
 | --- | --- | --- |
 | `listtables`, `searchtables`, `searchcolumns` | `describetable` for that row's schema and table | |
 | `listdatabases` | `listdatabasefiles` for that database | |
-| `listdatabasefiles` (log rows), `suggestcleanup` | `generatetruncatescript` for that database | |
+| `suggestcleanup` | `cleanuplog --whatif` for that database | `generatetruncatescript` |
+| `listdatabasefiles` (log rows) | `generatetruncatescript` for that database | |
 | `listconnections` | `testconnection` for that connection | `listtables` for that connection |
 
 The connection you ran the first command with carries over to the next one.
@@ -139,6 +144,7 @@ The connection you ran the first command with carries over to the next one.
 | Connection Management | [testconnection](#testconnection) | Test connectivity to a database |
 | Schema Introspection | [listdatabases](#listdatabases) | List all databases on a SQL Server instance |
 | Schema Introspection | [listdatabasefiles](#listdatabasefiles) | List the data and log files and their sizes for one or all databases, largest first |
+| Schema Introspection | [cleanuplog](#cleanuplog) | Check whether a database's transaction log can be shrunk, then shrink it |
 | Schema Introspection | [suggestcleanup](#suggestcleanup) | Show how full the disks are, which transaction logs are using the space, and what to do about each |
 | Schema Introspection | [listtables](#listtables) | List all tables in a database |
 | Schema Introspection | [describetable](#describetable) | Show columns and types for a specific table |
@@ -218,6 +224,32 @@ On Azure SQL Database, where a connection only sees the files of its own databas
 | sortby | Optional | String | Sort order: `size` (default, largest first) or `name` (database, then file) |
 | type | Optional | String | Which files: `all` (default), `data`, or `log` |
 | drive | Optional | String | Only files on this drive or under this folder (e.g. `E` or `E:\sql-log`) |
+
+## <a name="cleanuplog"></a> cleanuplog
+**Check whether a database's transaction log can be shrunk, then shrink it.** Unlike `generatetruncatescript`, this command runs the statements itself. With `--whatif` it changes nothing.
+
+It first reports the file's size, how much of it is in use, what the log is waiting on, and how far into the file the log in use ends. A shrink can only cut a log file back to that point, so a log that is 2% full can still refuse to shrink when the part in use is at the end of the file. The command then says which case applies:
+
+- **It can shrink now**: it runs `CHECKPOINT` and `DBCC SHRINKFILE`.
+- **The log in use has to move first**: it repeats a log backup (or a checkpoint, in `SIMPLE` recovery) and a shrink, up to `--maxpasses` times, until the file reaches the target. A database in `FULL` or `BULK_LOGGED` recovery needs `--backuppath` or `--switchtosimple` for this, and the command says so and stops if neither is given.
+- **Something is holding the log** (an open transaction, a lagging replica, replication, a running backup): it says what, and runs nothing.
+
+Each log backup goes to its own file, `{database}_log_{timestamp}_{pass}.trn`, and is kept. `--switchtosimple` **discards the log**: point-in-time recovery is lost until the next full backup. The recovery model is put back afterwards, even when a shrink fails, unless `--keepsimple` is used. A database in an availability group cannot be switched to `SIMPLE`. A log file never gets smaller than two virtual log files, so a very small target may not be reached.
+
+The exit code is 1 when the log could not be brought to the target. Where the log in use sits comes from `sys.dm_db_log_info`, which needs SQL Server 2016 SP2 or later; on older servers the command goes by what the log is waiting on.
+### Arguments
+| Argument | Is Optional | Data Type | Description |
+| --- | --- | --- | --- |
+| connectionname | Optional | String | Name of a saved connection |
+| connectionstring | Optional | String | SQL Server connection string |
+| database | Required | String | Database whose transaction log to clean up |
+| whatif | Optional | Boolean | Only report what was found and what would be run. Changes nothing. |
+| targetsizemb | Optional | Int32 | Size in MB to shrink the log file to (default: 1024) |
+| backuppath | Optional | String | Directory on the SQL Server for log backups |
+| compressbackup | Optional | Boolean | Take the log backups `WITH COMPRESSION` |
+| switchtosimple | Optional | Boolean | Switch to `SIMPLE` recovery for the shrink and back afterwards, instead of backing up the log |
+| keepsimple | Optional | Boolean | Like `switchtosimple`, but leave the database in `SIMPLE` recovery |
+| maxpasses | Optional | Int32 | How many times to back up (or checkpoint) and shrink before giving up (default: 4) |
 
 ## <a name="suggestcleanup"></a> suggestcleanup
 **Show how full the disks are, which transaction logs are using the space, and what to do about each.** It changes nothing.

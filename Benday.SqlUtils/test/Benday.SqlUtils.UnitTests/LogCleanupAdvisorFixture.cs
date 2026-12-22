@@ -55,6 +55,19 @@ namespace Benday.SqlUtils.UnitTests
         }
 
         [TestMethod]
+        public void LogWaitingOnLogBackupButMostlyEmpty_PointsAtCleanupLog()
+        {
+            var file = CreateLog("Huge", 198625);
+            file.LogUsedPercent = 2.2m;
+
+            var actual = new LogCleanupAdvisor().GetSuggestions(new List<DatabaseFileInfo> { file })[0];
+
+            Assert.AreEqual(LogCleanupAction.BackupLogOrSwitchToSimple, actual.Action);
+            Assert.DoesNotContain("No log backups", actual.Suggestion);
+            StringAssert.Contains(actual.Suggestion, "cleanuplog --whatif");
+        }
+
+        [TestMethod]
         public void LogInAvailabilityGroup_DoesNotSuggestSimple()
         {
             var file = CreateLog("Huge", 5000);

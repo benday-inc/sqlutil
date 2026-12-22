@@ -273,11 +273,17 @@ namespace Benday.SqlUtils.Api
 
         private static string GetBackupFileName(string databaseName)
         {
-            var safeName = new string(databaseName
+            return GetSafeFileName(databaseName) + "_log.trn";
+        }
+
+        /// <summary>
+        /// A database name with anything a file name might not allow replaced.
+        /// </summary>
+        public static string GetSafeFileName(string databaseName)
+        {
+            return new string((databaseName ?? string.Empty)
                 .Select(x => char.IsLetterOrDigit(x) || x == '-' || x == '_' || x == '.' ? x : '_')
                 .ToArray());
-
-            return safeName + "_log.trn";
         }
 
         /// <summary>

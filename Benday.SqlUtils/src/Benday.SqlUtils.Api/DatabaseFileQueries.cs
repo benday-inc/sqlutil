@@ -91,6 +91,22 @@ ORDER BY f.type, f.file_id";
             "SELECT name FROM sys.databases WHERE state_desc = 'ONLINE' ORDER BY name";
 
         /// <summary>
+        /// Where the log in use sits in the current database's log file. Needs SQL
+        /// Server 2016 SP2 or later.
+        /// </summary>
+        public const string LogLayout = @"SELECT
+    COUNT(*) AS vlf_count,
+    SUM(CASE WHEN vlf_active = 1 THEN 1 ELSE 0 END) AS active_vlf_count,
+    CAST(ISNULL(MAX(CASE WHEN vlf_active = 1 THEN vlf_begin_offset / 1048576.0 + vlf_size_mb END), 0) AS decimal(18, 2)) AS last_active_end_mb
+FROM sys.dm_db_log_info(DB_ID())
+WHERE file_id = @FILE_ID";
+
+        /// <summary>
+        /// The file id of one of the current database's files, by logical name.
+        /// </summary>
+        public const string FileId = "SELECT file_id FROM sys.database_files WHERE name = @FILE_NAME";
+
+        /// <summary>
         /// How full each database's log is: Database Name, Log Size (MB), Log Space Used (%).
         /// </summary>
         public const string LogSpace = "DBCC SQLPERF(LOGSPACE)";

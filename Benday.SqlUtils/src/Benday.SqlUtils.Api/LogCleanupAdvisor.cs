@@ -68,6 +68,12 @@ namespace Benday.SqlUtils.Api
         public const int DefaultMinimumSizeInMegabytes = 1024;
 
         /// <summary>
+        /// A log waiting on a log backup that is no fuller than this has been backed up
+        /// recently, so the advice is about where the log in use sits, not about backups.
+        /// </summary>
+        public const decimal MostlyEmptyPercent = 25;
+
+        /// <summary>
         /// Logs at or below this size are left alone, and it is the size a shrink aims for.
         /// </summary>
         public int MinimumSizeInMegabytes { get; set; } = DefaultMinimumSizeInMegabytes;
@@ -135,6 +141,15 @@ namespace Benday.SqlUtils.Api
                         returnValue.Suggestion =
                             "No log backups: back up the log, then shrink (availability group, so it must stay FULL)";
                     }
+                    else if (file.LogUsedPercent.HasValue &&
+                        file.LogUsedPercent.Value <= MostlyEmptyPercent)
+                    {
+                        // already backed up, or it would not be this empty
+                        returnValue.Action = LogCleanupAction.BackupLogOrSwitchToSimple;
+                        returnValue.Suggestion =
+                            "Mostly empty, but the part in use may be at the end of the file: " +
+                            "check with cleanuplog --whatif";
+                    }
                     else
                     {
                         returnValue.Action = LogCleanupAction.BackupLogOrSwitchToSimple;
@@ -144,29 +159,42 @@ namespace Benday.SqlUtils.Api
 
                     return returnValue;
 
+                default:
+                    return Blocked(returnValue, GetBlockingReason(file.LogReuseWait));
+            }
+        }
+
+        /// <summary>
+        /// Why a log that is waiting on this cannot be shrunk yet, or null when the wait
+        /// is one a checkpoint or a log backup clears.
+        /// </summary>
+        public static string GetBlockingReason(string logReuseWait)
+        {
+            switch ((logReuseWait ?? string.Empty).ToUpperInvariant())
+            {
+                case "":
+                case "NOTHING":
+                case "CHECKPOINT":
+                case "LOG_BACKUP":
+                    return null;
+
                 case "ACTIVE_TRANSACTION":
-                    return Blocked(returnValue,
-                        "An open transaction is holding the log: find it with DBCC OPENTRAN");
+                    return "An open transaction is holding the log: find it with DBCC OPENTRAN";
 
                 case "AVAILABILITY_REPLICA":
-                    return Blocked(returnValue,
-                        "A secondary replica has not caught up: fix synchronization first");
+                    return "A secondary replica has not caught up: fix synchronization first";
 
                 case "REPLICATION":
-                    return Blocked(returnValue,
-                        "Replication or change data capture has not read the log yet");
+                    return "Replication or change data capture has not read the log yet";
 
                 case "ACTIVE_BACKUP_OR_RESTORE":
-                    return Blocked(returnValue,
-                        "A backup or restore is running: try again when it finishes");
+                    return "A backup or restore is running: try again when it finishes";
 
                 case "DATABASE_MIRRORING":
-                    return Blocked(returnValue,
-                        "Database mirroring is behind: fix the mirror first");
+                    return "Database mirroring is behind: fix the mirror first";
 
                 default:
-                    return Blocked(returnValue,
-                        $"The log is waiting on {file.LogReuseWait}: shrinking will not help yet");
+                    return $"The log is waiting on {logReuseWait}: shrinking will not help yet";
             }
         }
 

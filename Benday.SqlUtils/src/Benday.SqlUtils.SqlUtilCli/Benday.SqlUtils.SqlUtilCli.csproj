@@ -16,9 +16,9 @@
     <Copyright>Copyright 2026 Benjamin Day Consulting, Inc.</Copyright>
     <Company>Benjamin Day Consulting, Inc.</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>1.3.0</Version>
-    <AssemblyVersion>1.3.0.0</AssemblyVersion>
-    <FileVersion>1.3.0.0</FileVersion>
+    <Version>1.4.0</Version>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
+    <FileVersion>1.4.0.0</FileVersion>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <PackageProjectUrl>https://github.com/benday-inc/sqlutil</PackageProjectUrl>
     <RepositoryUrl>https://github.com/benday-inc/sqlutil</RepositoryUrl>
@@ -27,7 +27,8 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>bdc_mark_128_128.png</PackageIcon>
     <NeutralLanguage>en-US</NeutralLanguage>
-    <PackageReleaseNotes>v1.3.0 - Added suggestcleanup, which shows how full each disk is, the transaction logs largest first, and what to do about each one. generatetruncatescript can now truncate by switching to SIMPLE recovery (--switchtosimple, --keepsimple), add WITH COMPRESSION (--compressbackup) and limit itself to one drive (--drive). listdatabasefiles sorts largest first and takes --sortby, --type and --drive.
+    <PackageReleaseNotes>v1.4.0 - Added cleanuplog, which checks whether one database's transaction log can be shrunk (where the log in use sits in the file, and what is holding it), shows what it would run with --whatif, and otherwise backs up or checkpoints and shrinks until the file reaches the target. suggestcleanup now tells a log that has never been backed up apart from one that is empty but cannot shrink yet.
+v1.3.0 - Added suggestcleanup, which shows how full each disk is, the transaction logs largest first, and what to do about each one. generatetruncatescript can now truncate by switching to SIMPLE recovery (--switchtosimple, --keepsimple), add WITH COMPRESSION (--compressbackup) and limit itself to one drive (--drive). listdatabasefiles sorts largest first and takes --sortby, --type and --drive.
 v1.2.0 - Added a terminal UI: run sqlutil tui to browse commands, fill them in as forms, and look through results as sortable, filterable tables. Enter on a row runs the next command for it: describetable from a table or column list, listdatabasefiles from listdatabases, testconnection from listconnections. describetable takes an optional --schema. Updated to Benday.CommandsFramework 6.1.
 v1.1.0 - Added listdatabasefiles (data and log file sizes for one or all databases) and generatetruncatescript (generates a script that truncates and shrinks overgrown transaction logs). Arguments are now written --name value; /name:value still works but is deprecated. Updated to Benday.CommandsFramework 6 and Microsoft.Data.SqlClient 8.
 Full history: https://github.com/benday-inc/sqlutil/releases</PackageReleaseNotes>
